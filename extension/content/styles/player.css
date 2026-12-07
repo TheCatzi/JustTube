@@ -113,13 +113,6 @@
   -webkit-backdrop-filter: none !important;
 }
 
-/* ---------- Ambient mode glow ---------- */
-
-:root[data-jt="on"][data-jt-flat-player="on"] #cinematics,
-:root[data-jt="on"][data-jt-flat-player="on"] #cinematics-container {
-  display: none !important;
-}
-
 /* ---------- Buffering: a light sweeps along the progress bar ---------- */
 /* While the video is buffering, a soft light runs along the progress bar.
    With the controls hidden, it runs as a thin line along the bottom of the

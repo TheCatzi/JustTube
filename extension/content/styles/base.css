@@ -18,11 +18,34 @@
 
 :root[data-jt="on"] {
   --jt-font: "JustTube Inter", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+:root[data-jt="on"]:not([data-jt-font="youtube"]) {
   font-family: var(--jt-font) !important;
 }
 
-:root[data-jt="on"] *:not(.ytp-caption-segment) {
+:root[data-jt="on"]:not([data-jt-font="youtube"]) *:not(.ytp-caption-segment) {
   font-family: var(--jt-font) !important;
+}
+
+/* Font setting on YouTube's own fonts: they're left as they are, and
+   JustTube's own parts use Roboto like them. */
+:root[data-jt="on"][data-jt-font="youtube"] {
+  --jt-font: Roboto, Arial, sans-serif;
+}
+
+/* Text size setting: YouTube sizes its text in rem, so changing the page's
+   base size (10px) makes all of it smaller or bigger. */
+:root[data-jt="on"][data-jt-text-size="90"] {
+  font-size: 9px !important;
+}
+
+:root[data-jt="on"][data-jt-text-size="110"] {
+  font-size: 11px !important;
+}
+
+:root[data-jt="on"][data-jt-text-size="120"] {
+  font-size: 12px !important;
 }
 
 /* ---------- Global: no glass, no rim light ---------- */
@@ -51,7 +74,8 @@
 }
 
 /* Line under the top bar. On pages with a chip bar, YouTube hides the top
-   bar's background and uses #frosted-glass behind both rows instead. */
+   bar's background and uses #frosted-glass behind both rows instead; the
+   pinned chips then carry the line on their top edge, since they cover it. */
 :root[data-jt="on"] ytd-masthead #background,
 :root[data-jt="on"] ytd-app #frosted-glass:is(.with-chipbar, .loading-with-chipbar) {
   border-bottom: var(--jt-line) solid var(--jt-hairline);
@@ -66,7 +90,7 @@
 
 :root[data-jt="on"] ytd-feed-filter-chip-bar-renderer:not([not-sticky], [transparent-background]) #chips-wrapper {
   background-color: var(--jt-bg) !important;
-  border-bottom: var(--jt-line) solid var(--jt-hairline);
+  border-top: var(--jt-line) solid var(--jt-hairline);
 }
 
 /* ---------- Search box ---------- */
@@ -81,7 +105,7 @@
   border: var(--jt-line) solid var(--jt-hairline-strong) !important;
   border-right: 0 !important;
   /* Pill shaped, like YouTube's and the settings page's. */
-  border-radius: 40px 0 0 40px !important;
+  border-radius: var(--jt-r-pill) 0 0 var(--jt-r-pill) !important;
   box-shadow: none !important;
 }
 
@@ -110,7 +134,7 @@
 :root[data-jt="on"] ytd-searchbox #search-icon-legacy {
   background: var(--jt-surface) !important;
   border: var(--jt-line) solid var(--jt-hairline-strong) !important;
-  border-radius: 0 40px 40px 0 !important;
+  border-radius: 0 var(--jt-r-pill) var(--jt-r-pill) 0 !important;
   box-shadow: none !important;
 }
 
@@ -265,7 +289,7 @@
 :root[data-jt="on"] :is(ytd-subscribe-button-renderer, yt-subscribe-button-view-model, .ytSubscribeButtonViewModelHost, #subscribe-button) .yt-spec-button-shape-next,
 :root[data-jt="on"] yt-flexible-actions-view-model .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextFilled,
 :root[data-jt="on"] yt-flexible-actions-view-model .yt-spec-button-shape-next--mono.yt-spec-button-shape-next--filled {
-  border-radius: 999px !important;
+  border-radius: var(--jt-r-pill) !important;
   font-weight: 500 !important;
 }
 
@@ -610,18 +634,18 @@ ytd-masthead #end > .jt-settings-button {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--jt-text, var(--yt-spec-text-primary));
+  color: var(--jt-text, var(--yt-sys-color-baseline--text-primary, var(--yt-spec-text-primary)));
   cursor: pointer;
   transition: background-color 150ms ease;
 }
 
 ytd-masthead #end > .jt-settings-button:hover,
 ytd-masthead #end > .jt-settings-button[aria-expanded="true"] {
-  background: var(--jt-surface-hover, var(--yt-spec-badge-chip-background));
+  background: var(--jt-surface-hover, var(--yt-sys-color-baseline--additive-background, var(--yt-spec-badge-chip-background)));
 }
 
 ytd-masthead #end > .jt-settings-button:focus-visible {
-  outline: 2px solid var(--jt-text-3, var(--yt-spec-text-secondary));
+  outline: 2px solid var(--jt-text-3, var(--yt-sys-color-baseline--text-secondary, var(--yt-spec-text-secondary)));
   outline-offset: 2px;
 }
 
@@ -641,9 +665,9 @@ ytd-masthead #end > .jt-settings-button svg {
   width: 336px; /* Then the page's own width (header-button.js). */
   box-sizing: content-box;
   overflow: hidden;
-  border: 1px solid var(--jt-hairline, var(--yt-spec-10-percent-layer));
+  border: 1px solid var(--jt-hairline, var(--yt-sys-color-baseline--outline, var(--yt-spec-10-percent-layer)));
   border-radius: 12px;
-  background: var(--jt-bg, var(--yt-spec-base-background));
+  background: var(--jt-bg, var(--yt-sys-color-baseline--base-background, var(--yt-spec-base-background)));
   opacity: 0;
   visibility: hidden;
   transform: translateY(-4px);
@@ -665,6 +689,94 @@ ytd-masthead #end > .jt-settings-button svg {
   color-scheme: normal;
 }
 
+/* First-install pop-up under the settings button (header-button.js). The
+   arrow points at the button (--jt-intro-arrow, from the pop-up's left
+   edge). */
+.jt-intro {
+  position: fixed;
+  z-index: 2300;
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  width: 264px;
+  box-sizing: border-box;
+  padding: 16px;
+  border: 1px solid var(--jt-hairline-strong, var(--yt-sys-color-baseline--outline));
+  border-radius: 12px;
+  background: var(--jt-bg, var(--yt-sys-color-baseline--base-background));
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.24);
+  color: var(--jt-text, var(--yt-sys-color-baseline--text-primary));
+  font: 400 1.4rem/2rem "JustTube Inter", Roboto, Arial, sans-serif;
+  animation: jt-intro-in 200ms ease-out;
+}
+
+/* The arrow: a square turned 45°, half of it above the box. */
+.jt-intro::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: calc(var(--jt-intro-arrow, 50%) - 6px);
+  width: 12px;
+  height: 12px;
+  border-top: 1px solid var(--jt-hairline-strong, var(--yt-sys-color-baseline--outline));
+  border-left: 1px solid var(--jt-hairline-strong, var(--yt-sys-color-baseline--outline));
+  background: inherit;
+  transform: rotate(45deg);
+}
+
+.jt-intro-logo {
+  display: block;
+  width: 88px;
+  height: 30px;
+}
+
+/* Light mode: a red thumb, as on the settings pages. */
+:root:not([dark]) .jt-intro-thumb {
+  fill: #ff0033;
+}
+
+.jt-intro-text {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 2rem;
+}
+
+.jt-intro-close {
+  justify-self: end;
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 18px;
+  background: #ff0033;
+  color: #fff;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.jt-intro-close:hover {
+  background: #e6002e;
+}
+
+.jt-intro-close:focus-visible {
+  outline: 2px solid var(--jt-text, var(--yt-sys-color-baseline--text-primary));
+  outline-offset: 2px;
+}
+
+@keyframes jt-intro-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jt-intro {
+    animation: none;
+  }
+}
+
 /* Shown instead of the settings page when the tab still runs JustTube from
    before an update (header-button.js). */
 .jt-settings-updated {
@@ -672,7 +784,7 @@ ytd-masthead #end > .jt-settings-button svg {
   justify-items: start;
   gap: 8px;
   padding: 16px;
-  color: var(--jt-text-2, var(--yt-spec-text-secondary));
+  color: var(--jt-text-2, var(--yt-sys-color-baseline--text-secondary, var(--yt-spec-text-secondary)));
   font: 400 1.4rem/2rem "JustTube Inter", Roboto, Arial, sans-serif;
 }
 
@@ -681,7 +793,7 @@ ytd-masthead #end > .jt-settings-button svg {
 }
 
 .jt-settings-updated .jt-settings-updated-title {
-  color: var(--jt-text, var(--yt-spec-text-primary));
+  color: var(--jt-text, var(--yt-sys-color-baseline--text-primary, var(--yt-spec-text-primary)));
   font-weight: 600;
 }
 
@@ -691,8 +803,8 @@ ytd-masthead #end > .jt-settings-button svg {
   padding: 0 16px;
   border: 0;
   border-radius: 18px;
-  background: var(--jt-text, var(--yt-spec-text-primary));
-  color: var(--jt-bg, var(--yt-spec-base-background));
+  background: var(--jt-text, var(--yt-sys-color-baseline--text-primary, var(--yt-spec-text-primary)));
+  color: var(--jt-bg, var(--yt-sys-color-baseline--base-background, var(--yt-spec-base-background)));
   font: inherit;
   font-weight: 500;
   cursor: pointer;
@@ -710,10 +822,11 @@ ytd-masthead #end > .jt-settings-button svg {
 }
 
 /* ---------- Dim thumbnails (setting) ---------- */
-/* 70% brightness until you point at the video. The player is never dimmed. */
+/* The chosen brightness (--jt-dim, set by content.js) until you point at the
+   video. The player is never dimmed. */
 
 :root[data-jt="on"][data-jt-dim-thumbs="on"] :is(ytd-thumbnail, yt-thumbnail-view-model, ytd-playlist-thumbnail, .jt-latest-thumb, ytd-playlist-video-thumbnail-renderer) img {
-  filter: brightness(0.7);
+  filter: brightness(var(--jt-dim, 0.7));
   transition: filter 200ms ease;
 }
 

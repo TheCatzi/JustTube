@@ -275,6 +275,33 @@ mark {
   stroke-width: 2;
 }
 
+/* Links at the bottom of the sidebar (Rate, Ko-fi, bug report, Discord,
+   GitHub): the sidebar fills the window's height below the top bar. */
+.nav {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--topbar));
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.nav-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: var(--line) solid var(--hairline-strong);
+}
+
+/* Filled icons drawn at 20px inside the 24px space, like the line icons. */
+.nav-link-fill svg {
+  padding: 2px;
+  box-sizing: border-box;
+  fill: currentColor;
+  stroke: none;
+}
+
 .nav-empty {
   opacity: 0.4;
   pointer-events: none;
@@ -339,6 +366,123 @@ mark {
   overflow: hidden;
 }
 
+/* ---------- New in this update ---------- */
+/* A card at the top listing settings added since the last public update,
+   and a "New" tag on each of them (options.js), until Got it. */
+
+.whats-new {
+  margin-bottom: 40px;
+  padding: 20px;
+  border: var(--line) solid var(--hairline);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 4%, var(--bg));
+}
+
+.whats-new[hidden],
+.searching .whats-new {
+  display: none;
+}
+
+.whats-new-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 16px;
+}
+
+.whats-new-title {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.whats-new-desc {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.whats-new-head .text-button {
+  flex: none;
+  height: 32px;
+  padding: 0 16px;
+  font-weight: 500;
+}
+
+.whats-new-groups {
+  display: grid;
+  gap: 12px;
+}
+
+.whats-new-group {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: start;
+  column-gap: 16px;
+}
+
+.whats-new-section {
+  padding-top: 6px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.whats-new-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.whats-new-chip {
+  height: 28px;
+  padding: 0 12px;
+  border: var(--line) solid var(--hairline-strong);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.whats-new-chip:hover {
+  background: var(--surface);
+}
+
+.whats-new-also {
+  margin: 16px 0 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+/* The tag after a new setting's name. */
+.field[data-new] .row-label::after {
+  content: "New";
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+
+/* A setting picked from the list flashes once. */
+.field.flash {
+  animation: field-flash 1600ms ease;
+}
+
+@keyframes field-flash {
+  0%,
+  40% {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+}
+
 /* ---------- Fields ---------- */
 
 .field {
@@ -393,6 +537,27 @@ label.field:hover {
 .field:has(> .preview):has(> .segmented) {
   grid-template-columns: 128px minmax(0, 1fr);
   grid-template-areas: "preview text" "preview control";
+}
+
+/* A slider goes under the description, like buttons. */
+.field:has(> .preview):has(> .range-row) {
+  grid-template-columns: 128px minmax(0, 1fr);
+  grid-template-areas: "preview text" "preview control";
+}
+
+.range-row {
+  grid-area: control;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.range-value {
+  min-width: 40px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 /* Hide parts of YouTube: the map, with its caption and buttons beside it. */
@@ -552,6 +717,113 @@ label.field:hover {
   display: none;
 }
 
+/* Corner roundness: two cards and a button, at a third of the real size. */
+.pv-corners {
+  --r: 4px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 6px;
+}
+
+.pv-corners[data-value="square"] { --r: 0px; }
+.pv-corners[data-value="small"] { --r: 2px; }
+.pv-corners[data-value="large"] { --r: 6px; }
+
+.pv-corners i::before {
+  border-radius: var(--r);
+  transition: border-radius 200ms ease;
+}
+
+.pv-corners b {
+  grid-column: 1 / -1;
+  justify-self: start;
+  width: 36px;
+  height: 10px;
+  border-radius: calc(var(--r) * 2.5);
+  background: var(--t2);
+  transition: border-radius 200ms ease;
+}
+
+.pv-corners[data-value="square"] b { border-radius: 0; }
+
+/* Video title size: a thumbnail with its title beside it. */
+.pv-title {
+  --size: 11px;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: start;
+  gap: 6px;
+}
+
+.pv-title[data-value="small"] { --size: 9.5px; }
+.pv-title[data-value="large"] { --size: 12.5px; }
+
+.pv-title i::after {
+  display: none;
+}
+
+.pv-title span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--text-2);
+  font-size: var(--size);
+  line-height: 1.35;
+}
+
+/* Font: "Aa" in it. */
+.pv-font {
+  place-items: center;
+}
+
+.pv-font span {
+  color: var(--text-2);
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.pv-font[data-value="youtube"] span {
+  font-family: Roboto, Arial, sans-serif;
+}
+
+/* Text size: "Aa" and two lines, scaled. */
+.pv-text {
+  --scale: 1;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: start;
+  gap: 4px;
+}
+
+.pv-text[data-value="90"] { --scale: 0.9; }
+.pv-text[data-value="110"] { --scale: 1.1; }
+.pv-text[data-value="120"] { --scale: 1.2; }
+
+.pv-text span {
+  color: var(--text-2);
+  font-size: calc(16px * var(--scale));
+  font-weight: 500;
+  line-height: 1;
+}
+
+.pv-text i {
+  width: calc(80px * var(--scale));
+  height: calc(4px * var(--scale));
+  border-radius: 2px;
+  background: var(--line-soft);
+}
+
+.pv-text i + i {
+  width: calc(56px * var(--scale));
+}
+
+.pv-text i::before,
+.pv-text i::after {
+  display: none;
+}
+
 /* Dim thumbnails */
 .pv-dim {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -559,8 +831,8 @@ label.field:hover {
   gap: 4px;
 }
 
-.pv-dim[data-value="true"] i:not(:nth-child(5)) {
-  filter: brightness(0.7);
+.pv-dim i:not(:nth-child(5)) {
+  filter: brightness(calc(var(--value, 100) / 100));
 }
 
 .pv-pointer {
@@ -1009,6 +1281,15 @@ label.field:hover {
     color: var(--bg);
   }
 
+  .nav {
+    flex-direction: row;
+    height: auto;
+  }
+
+  .nav-links {
+    display: none;
+  }
+
   .content {
     max-width: none;
     padding: 16px 16px 64px;
@@ -1020,6 +1301,15 @@ label.field:hover {
 }
 
 @media (max-width: 640px) {
+  .whats-new-group {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 4px;
+  }
+
+  .whats-new-section {
+    padding-top: 0;
+  }
+
   .master span {
     display: none;
   }

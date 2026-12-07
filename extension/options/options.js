@@ -5,13 +5,17 @@
   const $ = (id) => document.getElementById(id);
 
   $('version').textContent = `JustTube v${api.runtime.getManifest().version}`;
+  // The review link goes to the store this copy came from.
+  if (api.runtime.getURL('').startsWith('moz-extension:')) {
+    $('review-link').href = 'https://addons.mozilla.org/firefox/addon/justtube-for-youtube/reviews/';
+  }
   globalThis.JustTubeUI.bindControls();
   for (const el of document.querySelectorAll('[data-focus-map]')) globalThis.JustTubeFocusMap.mount(el);
 
   // ---- Side nav: jumps to a section and highlights the one in view ----
 
   const sections = [...document.querySelectorAll('.section')];
-  const navItems = [...document.querySelectorAll('.nav-item')];
+  const navItems = [...document.querySelectorAll('.nav-item[data-section]')];
 
   function setActive(id) {
     for (const a of navItems) {
@@ -154,6 +158,69 @@
     input.focus();
     input.select();
   });
+
+  // ---- New in this update ----
+  // Settings added since the last public update, by section. Shown at the top
+  // with a "New" tag on each, until Got it (storage.local whatsNewSeen).
+
+  const NEW_SETTINGS = [
+    ['layout', ['dimLevel']],
+    ['appearance', ['corners', 'titleSize', 'font', 'textSize']],
+    ['player', ['speed', 'floatPlayer', 'liveChat', 'openDescription', 'newestComments', 'showDislikes', 'hoverSidebars', 'panelSize']],
+    ['cleanup', ['hideAi', 'hideFeedChips', 'quietSidebar', 'hideKeyHints', 'focusMap']],
+  ];
+  const { WHATS_NEW } = globalThis.JustTube;
+  const fieldFor = (key) =>
+    (key === 'focusMap' ? document.querySelector('[data-focus-map]') : document.querySelector(`[data-setting="${key}"]`))?.closest('.field');
+
+  function goTo(field) {
+    if (input.value) {
+      input.value = '';
+      search();
+    }
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    field.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
+    field.classList.remove('flash');
+    void field.offsetWidth;
+    field.classList.add('flash');
+  }
+
+  function showWhatsNew() {
+    const groups = $('whats-new-groups');
+    for (const [id, keys] of NEW_SETTINGS) {
+      const fields = keys.map(fieldFor).filter(Boolean);
+      if (!fields.length) continue;
+      const row = document.createElement('div');
+      row.className = 'whats-new-group';
+      const name = document.createElement('span');
+      name.className = 'whats-new-section';
+      name.textContent = $(id)?.querySelector('.section-title')?.textContent ?? '';
+      const chips = document.createElement('div');
+      chips.className = 'whats-new-chips';
+      for (const field of fields) {
+        field.dataset.new = '';
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'whats-new-chip';
+        chip.textContent = field.querySelector('.row-label')?.textContent ?? '';
+        chip.addEventListener('click', () => goTo(field));
+        chips.append(chip);
+      }
+      row.append(name, chips);
+      groups.append(row);
+    }
+    $('whats-new').hidden = false;
+  }
+
+  $('whats-new-done').addEventListener('click', () => {
+    $('whats-new').hidden = true;
+    for (const f of document.querySelectorAll('.field[data-new]')) delete f.dataset.new;
+    api.storage.local.set({ whatsNewSeen: WHATS_NEW }).catch(() => {});
+  });
+
+  api.storage.local.get('whatsNewSeen').then(({ whatsNewSeen }) => {
+    if (whatsNewSeen !== WHATS_NEW) showWhatsNew();
+  }, () => {});
 
   // ---- Backup & reset ----
 

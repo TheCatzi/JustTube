@@ -10,16 +10,23 @@
  * only adds weight: nothing is called jt-w, so it always matches.
  */
 
-/* ---------- Suggested videos (everywhere) ---------- */
-/* Home becomes a search page (see layout.css). On the watch page Up next is
-   hidden, but a playlist or live chat stays. watch.js marks the page
-   data-jt-panel-empty when nothing is left there. In the player: the wall of
-   videos at the end, the grid under a full-screen video and the "More
-   videos" strip when paused. */
-:root[data-jt="on"][data-jt-hide-suggested="on"] {
+/* ---------- Up next ---------- */
+/* The videos beside the video. A playlist or live chat stays. watch.js marks
+   the page data-jt-panel-empty when nothing is left there. content.js also
+   sets data-jt-hide-up-next with All suggested videos. */
+:root[data-jt="on"][data-jt-hide-up-next="on"] {
   & ytd-watch-flexy #related,
-& ytd-watch-flexy[data-jt-panel-empty] #secondary,
-& .html5-video-player .ytp-endscreen-content,
+& ytd-watch-flexy[data-jt-panel-empty] #secondary {
+    display: none !important;
+  }
+}
+
+/* ---------- All suggested videos ---------- */
+/* Up next (above), Home as a search page (layout.css), and in the player: the
+   wall of videos at the end, the grid under a full-screen video and the
+   "More videos" strip when paused. */
+:root[data-jt="on"][data-jt-hide-suggested="on"] {
+  & .html5-video-player .ytp-endscreen-content,
 & .html5-video-player .ytp-fullscreen-grid,
 & .html5-video-player .ytp-fullscreen-grid-peeking,
 & .html5-video-player .ytp-pause-overlay {
@@ -27,9 +34,40 @@
   }
 }
 
+/* ---------- Video player ---------- */
+/* The player is taken off the page and the sound plays. Its space is
+   closed, so the title, description and comments move up. The player keeps
+   its size off screen (a player with no size can stop updating). */
+:root[data-jt="on"][data-jt-hide-video="on"] ytd-watch-flexy {
+  & #player-container-inner,
+& #full-bleed-container {
+    height: 0 !important;
+    min-height: 0 !important;
+    padding-top: 0 !important;
+  }
+
+  & #player-container {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 640px !important;
+    height: 360px !important;
+    translate: -200vw 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+}
+
 /* ---------- End of the video ---------- */
-:root[data-jt="on"][data-jt-hide-end-feed="on"] .html5-video-player .ytp-endscreen-content {
-  display: none !important;
+/* The wall of videos when a video ends. The newer player shows it in its
+   full-screen grid (in ended-mode), the older one in the end screen. */
+:root[data-jt="on"][data-jt-hide-end-feed="on"] {
+  & .html5-video-player .ytp-endscreen-content,
+& .html5-video-player .ytp-modern-endscreen-content,
+& .html5-video-player.ended-mode .ytp-fullscreen-grid,
+& .html5-video-player.ended-mode .ytp-fullscreen-grid-expand-button {
+    display: none !important;
+  }
 }
 
 /* Video and channel boxes over the last seconds, and info cards (the ⓘ in
@@ -86,6 +124,11 @@
   & ytd-app #masthead-container {
     transform: translateY(calc(-100% - 5px)) !important;
     transition: transform 250ms var(--jt-ease) !important;
+  }
+
+  /* The line beside the sidebar starts at the top too. */
+  & ytd-app::after {
+    top: 0 !important;
   }
 
   /* Over the sidebar too, which now starts at the top. */

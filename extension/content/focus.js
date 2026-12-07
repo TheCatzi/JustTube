@@ -89,11 +89,16 @@
     document.addEventListener('yt-navigate-start', () => { if (on() && !menuOpen()) hide(); });
     // Reaching the bar with the keyboard (Tab, "/") shows it until focus moves
     // away. Focus YouTube puts on the bar when a page loads doesn't count.
+    // The "/" shortcut (enhance.js) focuses the search box during the key
+    // event, before this sees the key, so it's checked once the event is over.
     let keyboard = false;
-    document.addEventListener('keydown', () => { keyboard = true; }, true);
-    document.addEventListener('pointerdown', () => { keyboard = false; }, true);
+    window.addEventListener('keydown', () => { keyboard = true; }, true);
+    window.addEventListener('pointerdown', () => { keyboard = false; }, true);
     document.addEventListener('focusin', (e) => {
-      if (on() && keyboard && bar()?.contains(e.target)) show();
+      if (!on() || !bar()?.contains(e.target)) return;
+      setTimeout(() => {
+        if (keyboard && bar()?.contains(document.activeElement)) show();
+      }, 0);
     });
     document.addEventListener('focusout', (e) => {
       if (!on() || !bar()?.contains(e.target) || bar()?.contains(e.relatedTarget)) return;

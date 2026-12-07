@@ -76,6 +76,32 @@
   --jt-r-sm: 10px; /* Buttons, chips, sidebar items. */
   --jt-r-md: 12px; /* Thumbnails, cards, description. */
   --jt-r-lg: 16px; /* Menus, dialogs, panels. */
+  --jt-r-pill: 999px; /* Search box, Subscribe and other pill buttons. */
+}
+
+/* Corner roundness setting (data-jt-corners). Medium is the above. Photos
+   and round icons stay round. */
+:root[data-jt="on"][data-jt-corners="square"] {
+  --jt-r-xs: 0px;
+  --jt-r-sm: 0px;
+  --jt-r-md: 0px;
+  --jt-r-lg: 0px;
+  --jt-r-pill: 0px;
+}
+
+:root[data-jt="on"][data-jt-corners="small"] {
+  --jt-r-xs: 2px;
+  --jt-r-sm: 4px;
+  --jt-r-md: 6px;
+  --jt-r-lg: 8px;
+  --jt-r-pill: 8px;
+}
+
+:root[data-jt="on"][data-jt-corners="large"] {
+  --jt-r-xs: 6px;
+  --jt-r-sm: 14px;
+  --jt-r-md: 18px;
+  --jt-r-lg: 24px;
 }
 
 /* ---------- Spacing ---------- */

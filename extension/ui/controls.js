@@ -4,13 +4,15 @@
  * - class="switch" data-setting="key": a checkbox.
  * - class="segmented" data-setting="key": a row of buttons with data-value.
  * - class="select" data-setting="key": a dropdown.
+ * - type="range" data-setting="key": a slider for a number. An <output
+ *   for="id"> shows its value with a % sign.
  *
  * Each control saves to storage.sync, and every control updates when a setting
  * changes, so the popup, options page and other devices stay the same.
  * data-implied-by="key": the switch is on and locked while that setting is on
  * (data-implied-title says why).
  * data-reflect="key": gets data-value="<value>", for previews that follow a
- * setting.
+ * setting, and --value: <value> when it's a number.
  */
 (() => {
   'use strict';
@@ -42,9 +44,26 @@
       select.value = String(settings[select.dataset.setting]);
     }
 
-    for (const el of root.querySelectorAll('[data-reflect]')) {
-      el.dataset.value = String(settings[el.dataset.reflect]);
+    for (const input of root.querySelectorAll('input[type="range"][data-setting]')) {
+      // Not while it's being dragged.
+      if (document.activeElement !== input || !input.matches(':active')) input.value = String(settings[input.dataset.setting]);
+      showRange(root, input);
     }
+
+    for (const el of root.querySelectorAll('[data-reflect]')) {
+      const value = settings[el.dataset.reflect];
+      el.dataset.value = String(value);
+      if (typeof value === 'number') el.style.setProperty('--value', String(value));
+    }
+  }
+
+  /** Writes a slider's value into its <output> and its fill (--fill). */
+  function showRange(root, input) {
+    const out = input.id ? root.querySelector(`output[for="${input.id}"]`) : null;
+    if (out) out.textContent = `${input.value}%`;
+    const min = Number(input.min) || 0;
+    const max = Number(input.max) || 100;
+    input.style.setProperty('--fill', `${((Number(input.value) - min) / (max - min)) * 100}%`);
   }
 
   function wire(root) {
@@ -60,6 +79,16 @@
     }
     for (const select of root.querySelectorAll('select[data-setting]')) {
       select.addEventListener('change', () => save({ [select.dataset.setting]: select.value }));
+    }
+    // Saved when let go (storage.sync limits how often it can be written);
+    // the number and previews follow while dragging.
+    for (const input of root.querySelectorAll('input[type="range"][data-setting]')) {
+      const key = input.dataset.setting;
+      input.addEventListener('input', () => {
+        showRange(root, input);
+        for (const el of root.querySelectorAll(`[data-reflect="${key}"]`)) el.style.setProperty('--value', input.value);
+      });
+      input.addEventListener('change', () => save({ [key]: Number(input.value) }));
     }
   }
 

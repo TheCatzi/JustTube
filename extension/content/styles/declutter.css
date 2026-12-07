@@ -13,7 +13,7 @@
  */
 
 /* ---------- Shorts ---------- */
-/* "Normal player" (default): Shorts among normal videos stay and open as
+/* "Play as videos" (default): Shorts among normal videos stay and open as
    normal videos (content.js changes /shorts/ID → /watch?v=ID). Shorts
    shelves and the sidebar's Shorts link are hidden. A channel's Shorts tab
    stays.
@@ -33,7 +33,7 @@
 }
 
 /* Shorts shelves, except with the Shorts filter in search (enhance.js sets
-   data-jt-search-shorts), and in History in "Normal player" mode, where each
+   data-jt-search-shorts), and in History in "Play as videos" mode, where each
    day's Shorts are a shelf. */
 :root[data-jt="on"]:is([data-jt-shorts="player"]:not([data-jt-page="history"]), [data-jt-shorts="hide"]):not([data-jt-search-shorts]) ytd-reel-shelf-renderer:not(jt-w),
 :root[data-jt="on"]:is([data-jt-shorts="player"]:not([data-jt-page="history"]), [data-jt-shorts="hide"]):not([data-jt-search-shorts]) grid-shelf-view-model:has(ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2) {
@@ -163,14 +163,16 @@
 }
 
 /* ---------- Mixes ---------- */
-/* Mixes are playlists YouTube makes, with IDs starting with "RD". A playlist
-   open on the watch page is left alone. */
+/* Mixes are playlists YouTube makes, with IDs starting with "RD", shown with
+   a stacked thumbnail. Single music videos also link to "list=RD…" (a radio
+   that starts after the video), so the link alone isn't a Mix. A playlist
+   open on the watch page is left alone. With a Mixes topic filter picked on
+   Home, they show (mixes.js). */
 
-:root[data-jt="on"][data-jt-hide-mixes="on"] ytd-rich-item-renderer:has(a[href*="list=RD"]):not(#jt-w),
-:root[data-jt="on"][data-jt-hide-mixes="on"] ytd-radio-renderer:not(jt-w#jt-w.jt-w),
-:root[data-jt="on"][data-jt-hide-mixes="on"] ytd-compact-radio-renderer:not(jt-w#jt-w.jt-w),
-:root[data-jt="on"][data-jt-hide-mixes="on"] ytd-video-renderer:has(a#thumbnail[href*="list=RD"]),
-:root[data-jt="on"][data-jt-hide-mixes="on"] :where(yt-lockup-view-model:has(a[href*="list=RD"]):not(ytd-playlist-panel-renderer *)):not(jt-w jt-w#jt-w.jt-w) {
+:root[data-jt="on"][data-jt-hide-mixes="on"]:not([data-jt-show-mixes]) ytd-rich-item-renderer:has(a[href*="list=RD"]):has(yt-collection-thumbnail-view-model):not(#jt-w),
+:root[data-jt="on"][data-jt-hide-mixes="on"]:not([data-jt-show-mixes]) ytd-radio-renderer:not(jt-w#jt-w.jt-w),
+:root[data-jt="on"][data-jt-hide-mixes="on"]:not([data-jt-show-mixes]) ytd-compact-radio-renderer:not(jt-w#jt-w.jt-w),
+:root[data-jt="on"][data-jt-hide-mixes="on"]:not([data-jt-show-mixes]) :where(yt-lockup-view-model:has(a[href*="list=RD"]):has(yt-collection-thumbnail-view-model):not(ytd-playlist-panel-renderer *)):not(jt-w jt-w#jt-w.jt-w) {
   display: none !important;
 }
 
@@ -299,8 +301,9 @@
 }
 
 /* A channel's "Members only" and "Public" filter chips (shown next to a sort
-   dropdown). */
-:root[data-jt="on"][data-jt-hide-memberships="on"] chip-bar-view-model:has(button[role="combobox"]) chip-view-model:has(> chip-shape > button[role="tab"]) {
+   dropdown). Only on channel pages: Playlists has the same chips-and-dropdown
+   bar for its own filters. */
+:root[data-jt="on"][data-jt-hide-memberships="on"] ytd-browse[page-subtype="channels"] chip-bar-view-model:has(button[role="combobox"]) chip-view-model:has(> chip-shape > button[role="tab"]) {
   display: none !important;
 }
 

@@ -307,6 +307,58 @@ button {
   pointer-events: none;
 }
 
+/* ---------- Slider ---------- */
+/* A red fill up to the value (--fill, set by controls.js) and a white knob
+   like the switches'. */
+.range {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--switch-off) var(--fill, 0%));
+}
+
+.range::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--switch-off) var(--fill, 0%));
+}
+
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+}
+
+.range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+}
+
+.range:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 /* ---------- Hide parts of YouTube (focus-map.js) ---------- */
 /* A drawing of a watch page in greys. Each part is a button. Hidden parts
    have a dashed outline over faint stripes. The part you point at is
@@ -347,20 +399,12 @@ button {
   overflow: hidden;
 }
 
-.fmap-player {
-  position: absolute;
-  border-radius: 4px;
-  background: var(--fmap-player);
-}
-
 .fmap-progress {
   position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 6px;
-  height: 2px;
+  z-index: 1;
   border-radius: 1px;
   background: linear-gradient(to right, var(--accent) 40%, var(--fmap-player-bit) 40%);
+  pointer-events: none;
 }
 
 .fmap-part {
@@ -373,6 +417,11 @@ button {
   outline: 1.5px solid transparent;
   outline-offset: 1px;
   transition: outline-color 120ms ease, background-color 160ms ease;
+}
+
+/* The player itself is the Video player part. */
+.fmap-part[data-key="hideVideo"] {
+  background: var(--fmap-player);
 }
 
 .fmap-part[data-key="hideHeader"] {
@@ -436,6 +485,11 @@ button {
 .fmap-part:is([data-key="hideEndFeed"], [data-key="hideEndCards"])[aria-pressed="true"] {
   outline-color: #6e6e77;
   background: repeating-linear-gradient(-45deg, transparent 0 4px, rgb(255 255 255 / 0.12) 4px 5px);
+}
+
+.fmap-part[data-key="hideVideo"][aria-pressed="true"] {
+  outline-color: #6e6e77;
+  background: repeating-linear-gradient(-45deg, transparent 0 4px, rgb(255 255 255 / 0.12) 4px 5px), var(--fmap-player);
 }
 
 /* Hidden by another part: shown hidden, can't be clicked. */

@@ -11,6 +11,8 @@
  *   resizes so the video fills the space.
  * - Opens and closes the Up next panel with the pointer, and stops a reloaded
  *   watch page from starting next to the sidebar.
+ * - T (and Theatre mode in ⚙) switches between the centred video (theatre)
+ *   and YouTube's two columns with Up next beside the video (side view).
  */
 (() => {
   'use strict';
@@ -27,10 +29,13 @@
     'ytd-watch-flexy[is-two-columns_]:not([fullscreen]):not(:has(#secondary ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]:not([target-id^="engagement-panel-ads"])))';
   const AUTOPLAY_ICON = 'M4.5 12a7.5 7.5 0 0 1 12.8-5.3M19.5 12a7.5 7.5 0 0 1-12.8 5.3M17.5 3.5v3.5H14M6.5 20.5V17H10M10 9.2v5.6l4.6-2.8z';
 
-  let settings = { enabled: false, simpleWatch: false };
+  let settings = { enabled: false, simpleWatch: false, hoverSidebars: true };
   let attached = false;
 
   const on = () => settings.enabled && settings.simpleWatch;
+  // Pointing at the edges opens the rail and More videos ("Hover to open
+  // sidebar"). Off, ☰ and the More videos tab open them.
+  const hover = () => settings.hoverSidebars !== false;
 
   // ---- Helpers ----
 
@@ -104,17 +109,32 @@
     return item;
   }
 
+  // YouTube's AI buttons (Ask), left out of the ⋮ menu while "Hide YouTube's
+  // AI features" is on.
+  const AI_BUTTON = '.you-chat-entrypoint-button, #ai-companion-button, [class*="youchat" i], [class*="you-chat" i], [class*="gemini" i]';
+
+  function isAi(el) {
+    return el.matches(AI_BUTTON) || !!el.querySelector(AI_BUTTON);
+  }
+
   function syncActionsMenu() {
     if (!on() || performance.now() - actionsClickAt > 4000) return;
     const list = kit.openMenuList();
-    if (!list || list.querySelector(':scope > .jt-proxy-item')) return;
-    const tucked = [...document.querySelectorAll(`${ACTIONS} [data-jt-tucked]`)].filter((el) => labelOf(el));
+    if (!list) return;
+    // YouTube's own row for a button that didn't fit, matched by its name.
+    if (settings.hideAi) {
+      for (const row of list.children) {
+        if (!row.classList.contains('jt-proxy-item') && /^ask$/i.test((row.textContent || '').trim())) row.hidden = true;
+      }
+    }
+    if (list.querySelector(':scope > .jt-proxy-item')) return;
+    const tucked = [...document.querySelectorAll(`${ACTIONS} [data-jt-tucked]`)].filter((el) => labelOf(el) && !(settings.hideAi && isAi(el)));
     if (!tucked.length) return;
     list.prepend(...tucked.map((el) => makeProxy(el, list)));
     kit.refitMenu(list);
   }
 
-  // ---- Player: Autoplay, Theatre mode, Miniplayer, Play on TV in ⚙ ----
+  // ---- Player: Autoplay, Loop, Theatre mode, Miniplayer, Play on TV in ⚙ ----
 
   /** The ⚙ menu's first page. */
   function mainSettingsMenu(player) {
@@ -123,6 +143,8 @@
     }
     return null;
   }
+
+  const LOOP_ICON = 'M17 2.5 20.5 6 17 9.5M3.5 11.5V9a3 3 0 0 1 3-3h14M7 21.5 3.5 18 7 14.5M20.5 12.5V15a3 3 0 0 1-3 3h-14';
 
   const PLAYER_ITEMS = [
     {
@@ -133,62 +155,65 @@
       checked: (player) => player.querySelector('.ytp-autonav-toggle-button')?.getAttribute('aria-checked') === 'true',
     },
     {
+      // Ours, with no button in the bar. Shown with JustTube on, also without
+      // Minimal Video Player.
+      key: 'loop',
+      always: true,
+      label: () => 'Loop',
+      icon: () => strokeIcon(LOOP_ICON),
+      checked: () => loopOn,
+      toggle: () => setLoop(!loopOn),
+    },
+    {
       key: 'theater',
       source: '.ytp-size-button',
-      // Its tooltip says "Default view" while theatre mode is on, so the name
-      // is kept.
-      label: (b, before) => (/default view/i.test(b.dataset.titleNoTooltip || '') ? before || 'Theatre mode' : b.dataset.titleNoTooltip || 'Theatre mode'),
-      checked: () => !!document.querySelector('ytd-watch-flexy[theater]'),
+      // Theatre mode is the centred video here (see toggleSideView).
+      label: () => 'Theatre',
+      checked: () => !sideView,
+      toggle: () => toggleSideView(),
     },
-    { key: 'miniplayer', source: '.ytp-miniplayer-button', label: (b) => b.dataset.titleNoTooltip || 'Miniplayer' },
-    { key: 'remote', source: '.ytp-remote-button', label: (b) => b.dataset.titleNoTooltip || b.getAttribute('aria-label') || 'Play on TV' },
+    { key: 'miniplayer', source: '.ytp-miniplayer-button', label: () => 'Miniplayer' },
+    { key: 'remote', source: '.ytp-remote-button', label: () => 'Play on TV' },
   ];
 
+  // Our switches are one row of tiles at the bottom of the ⚙ menu (a table
+  // row, so it counts in the menu's height), to keep the menu short.
   function makePlayerItem(spec) {
-    const item = document.createElement('div');
-    item.className = 'ytp-menuitem jt-ytp-item';
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'jt-ytp-tile';
     item.dataset.jtItem = spec.key;
-    item.tabIndex = 0;
-    item.setAttribute('role', spec.checked ? 'menuitemcheckbox' : 'menuitem');
-    const icon = document.createElement('div');
-    icon.className = 'ytp-menuitem-icon';
-    const label = document.createElement('div');
-    label.className = 'ytp-menuitem-label';
-    const content = document.createElement('div');
-    content.className = 'ytp-menuitem-content';
-    if (spec.checked) {
-      const toggle = document.createElement('div');
-      toggle.className = 'ytp-menuitem-toggle-checkbox';
-      content.append(toggle);
-    }
-    item.append(icon, label, content);
+    const icon = document.createElement('span');
+    icon.className = 'jt-ytp-tile-icon';
+    const label = document.createElement('span');
+    label.className = 'jt-ytp-tile-label';
+    item.append(icon, label);
     const activate = (e) => {
       e.preventDefault();
       e.stopPropagation();
       const player = item.closest('.html5-video-player');
-      const source = player?.querySelector(`.ytp-chrome-controls :is(${spec.source})`);
-      if (!source) return;
+      const source = spec.source ? player?.querySelector(`.ytp-chrome-controls :is(${spec.source})`) : null;
+      if (spec.source && !source) return;
       if (!spec.checked) player.querySelector('.ytp-settings-button')?.click(); // Closes ⚙ first.
-      source.click();
+      if (spec.toggle) spec.toggle();
+      else source.click();
       if (spec.checked) setTimeout(() => refreshPlayerItem(item, spec, player, source), 50);
     };
     item.addEventListener('click', activate);
-    item.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') activate(e);
-    });
     return item;
   }
 
   function refreshPlayerItem(item, spec, player, source) {
-    item.hidden = hiddenByYouTube(source);
-    const label = item.querySelector('.ytp-menuitem-label');
-    label.textContent = spec.label(source, label.textContent);
-    const iconBox = item.querySelector('.ytp-menuitem-icon');
+    item.hidden = !!spec.source && hiddenByYouTube(source);
+    const label = item.querySelector('.jt-ytp-tile-label');
+    const text = spec.label(source);
+    if (label.textContent !== text) label.textContent = text;
+    const iconBox = item.querySelector('.jt-ytp-tile-icon');
     if (!iconBox.firstChild) {
       const icon = spec.icon?.() ?? cloneIcon(source);
       if (icon) iconBox.append(icon);
     }
-    if (spec.checked) item.setAttribute('aria-checked', String(spec.checked(player)));
+    if (spec.checked) item.setAttribute('aria-pressed', String(spec.checked(player)));
   }
 
   function syncPlayerMenu() {
@@ -196,20 +221,36 @@
     if (!player) return;
     const menu = mainSettingsMenu(player);
     if (!menu) return;
-    if (!on()) {
-      for (const el of menu.querySelectorAll(':scope > .jt-ytp-item')) el.remove();
+    let row = menu.querySelector(':scope > .jt-ytp-tiles');
+    if (!settings.enabled) {
+      row?.remove();
       return;
     }
+    if (!row) {
+      row = document.createElement('div');
+      row.className = 'jt-ytp-tiles';
+      const cell = document.createElement('div');
+      cell.className = 'jt-ytp-tiles-cell';
+      const inner = document.createElement('div');
+      inner.className = 'jt-ytp-tiles-inner';
+      inner.setAttribute('role', 'group');
+      inner.setAttribute('aria-label', 'JustTube');
+      cell.append(inner);
+      row.append(cell);
+      menu.append(row);
+    }
+    const tiles = row.querySelector('.jt-ytp-tiles-inner');
     for (const spec of PLAYER_ITEMS) {
-      const source = player.querySelector(`.ytp-chrome-controls :is(${spec.source})`);
-      let item = menu.querySelector(`:scope > [data-jt-item="${spec.key}"]`);
-      if (!source) {
+      const source = spec.source ? player.querySelector(`.ytp-chrome-controls :is(${spec.source})`) : null;
+      let item = tiles.querySelector(`:scope > [data-jt-item="${spec.key}"]`);
+      const wanted = spec.always ? settings.enabled : on();
+      if (!wanted || (spec.source && !source)) {
         item?.remove();
         continue;
       }
       if (!item) item = makePlayerItem(spec);
       refreshPlayerItem(item, spec, player, source);
-      menu.append(item); // Ours stay at the bottom, in order.
+      tiles.append(item); // In order.
     }
   }
 
@@ -227,6 +268,167 @@
     }
   }
 
+  // ---- Loop ----
+  // Loop in ⚙ replays the video when it ends. It stays on in this tab (also
+  // for the next video you open) until it's switched off. Ads don't loop.
+
+  const LOOP_KEY = 'justtube:loop';
+  let loopOn = false;
+  try {
+    loopOn = sessionStorage.getItem(LOOP_KEY) === '1';
+  } catch {
+    /* Off. */
+  }
+
+  function setLoop(want) {
+    loopOn = want;
+    try {
+      if (want) sessionStorage.setItem(LOOP_KEY, '1');
+      else sessionStorage.removeItem(LOOP_KEY);
+    } catch {
+      /* Not kept. */
+    }
+    syncLoop();
+  }
+
+  /** Sets the video's loop. Only undoes a loop JustTube set. */
+  function syncLoop() {
+    const player = document.querySelector('ytd-watch-flexy #movie_player');
+    const video = player?.querySelector('video.html5-main-video');
+    if (!video) return;
+    const want = settings.enabled && loopOn && !player.classList.contains('ad-showing');
+    if (want) {
+      if (!video.loop) video.loop = true;
+      video.jtLoop = true;
+    } else if (video.jtLoop) {
+      video.loop = false;
+      video.jtLoop = false;
+    }
+  }
+
+  function onMediaEvent(e) {
+    if ((loopOn || e.target.jtLoop) && e.target instanceof HTMLVideoElement && e.target.matches('#movie_player video')) syncLoop();
+  }
+
+  // ---- Theatre mode and side view ----
+  // Theatre mode is the centred video with Up next in the panel. Side view is
+  // YouTube's two columns: the video on the left, Up next beside it. T and
+  // Theatre mode in ⚙ switch, with the video gliding to its new place. The
+  // choice is kept for next time. YouTube's own theatre mode (the video across
+  // the window) is turned off when switching.
+
+  // The choice is kept in the extension's storage (a new install starts in
+  // theatre mode) and copied to the page's localStorage, which can be read
+  // before the page is drawn.
+  const SIDE_KEY = 'justtube:side-view';
+  const api = globalThis.browser ?? globalThis.chrome;
+  let sideView = false;
+  try {
+    sideView = localStorage.getItem(SIDE_KEY) === '1';
+  } catch {
+    /* Storage isn't available: theatre mode. */
+  }
+  html.toggleAttribute('data-jt-side-view', sideView);
+
+  function keepSideView() {
+    try {
+      if (sideView) localStorage.setItem(SIDE_KEY, '1');
+      else localStorage.removeItem(SIDE_KEY);
+    } catch {
+      /* Not kept. */
+    }
+  }
+
+  api.storage.local.get('sideView').then(({ sideView: stored }) => {
+    if (typeof stored !== 'boolean') {
+      api.storage.local.set({ sideView }).catch(() => {});
+    } else if (stored !== sideView) {
+      sideView = stored;
+      html.toggleAttribute('data-jt-side-view', sideView);
+      keepSideView();
+      syncPanelMode();
+      syncUpNextZone();
+    }
+  }, () => {});
+
+  // YouTube's own theatre mode (remembered by YouTube) is turned off once per
+  // page load: JustTube's theatre mode is the centred video.
+  let leftYouTubeTheater = false;
+  function leaveYouTubeTheater() {
+    if (leftYouTubeTheater || !on() || location.pathname !== '/watch') return;
+    const flexy = document.querySelector('ytd-watch-flexy:not([hidden])');
+    if (!flexy?.hasAttribute('theater') || flexy.hasAttribute('fullscreen')) return;
+    const button = flexy.querySelector('#movie_player .ytp-size-button');
+    if (!button) return;
+    leftYouTubeTheater = true;
+    button.click();
+  }
+
+  function toggleSideView() {
+    const flexy = document.querySelector('ytd-watch-flexy:not([hidden])');
+    const primary = flexy?.querySelector('#primary');
+    const secondary = flexy?.querySelector('#secondary');
+    const from = primary?.getBoundingClientRect();
+    sideView = !sideView;
+    html.toggleAttribute('data-jt-side-view', sideView);
+    keepSideView();
+    api.storage.local.set({ sideView }).catch(() => {});
+    if (flexy?.hasAttribute('theater')) flexy.querySelector('#movie_player .ytp-size-button')?.click();
+    const before = panelMode;
+    // Back to theatre: Up next goes straight into the closed panel, without
+    // fading out over the video as it grows.
+    const inner = !sideView ? secondary?.querySelector('#secondary-inner') : null;
+    if (inner) {
+      inner.style.transition = 'none';
+      requestAnimationFrame(() => requestAnimationFrame(() => inner.style.removeProperty('transition')));
+    }
+    syncPanelMode();
+    syncUpNextZone();
+    if (!primary || !from || before === panelMode || kit.reducedMotion.matches) return;
+    glide(primary, from, secondary);
+  }
+
+  /** The video's column glides from where it was (`from`) to its new place. */
+  function glide(primary, from, secondary) {
+    const to = primary.getBoundingClientRect();
+    if (!to.width) return;
+    const { duration, easing } = kit.motionTiming();
+    const scale = from.width / to.width;
+    const dx = from.left - to.left;
+    const dy = from.top - to.top;
+    if (Math.abs(dx) < 1 && Math.abs(scale - 1) < 0.005) return;
+    primary.getAnimations().forEach((a) => a.id === 'jt-glide' && a.cancel());
+    const anim = primary.animate(
+      [{ transform: `translate(${dx}px, ${dy}px) scale(${scale})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }],
+      { duration, easing },
+    );
+    anim.id = 'jt-glide';
+    // Above Up next while it's bigger than its place.
+    primary.style.position = 'relative';
+    primary.style.zIndex = '1';
+    const done = () => {
+      if (primary.getAnimations().some((a) => a.id === 'jt-glide' && a.playState === 'running')) return;
+      primary.style.removeProperty('z-index');
+      primary.style.removeProperty('position');
+    };
+    anim.finished.then(done, done);
+    // Side view: Up next slides in beside it.
+    if (sideView && secondary?.offsetWidth) {
+      secondary.animate([{ opacity: 0, translate: '48px 0' }, { opacity: 1, translate: '0 0' }], { duration, easing });
+    }
+  }
+
+  /** T on the watch page, unless YouTube's layout is in use (narrow window, chat). */
+  function onTheatreKey(e) {
+    if (e.key !== 't' && e.key !== 'T') return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || !on() || location.pathname !== '/watch' || kit.typingIn(e)) return;
+    const flexy = document.querySelector('ytd-watch-flexy:not([hidden])');
+    if (!flexy?.hasAttribute('is-two-columns_') || flexy.hasAttribute('fullscreen') || chatOpen(flexy)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    toggleSideView();
+  }
+
   // ---- Up next panel: resize the player when its space changes ----
 
   let panelMode = null;
@@ -238,14 +440,34 @@
     return !!chat && flexy.hasAttribute('should-stamp-chat') && !chat.hidden && !chat.hasAttribute('collapsed');
   }
 
+  /** Up next is hidden in Hide parts (on its own or with all suggestions). */
+  function upNextOff() {
+    return !!(settings.hideUpNext || settings.hideSuggested);
+  }
+
   /**
    * Another extension (Unhook, for one) hides the suggested videos. The panel
    * would open empty, so its tab is hidden instead.
    */
   function hiddenElsewhere(flexy) {
-    if (settings.hideSuggested || !flexy || flexy.classList.contains('show-skeleton')) return false;
+    if (upNextOff() || !flexy || flexy.classList.contains('show-skeleton')) return false;
     const items = flexy.querySelector('#related ytd-watch-next-secondary-results-renderer #items');
     return !!items?.firstElementChild && typeof items.checkVisibility === 'function' && !items.checkVisibility();
+  }
+
+  /** The More videos tab on the panel's edge, with the T key hint. */
+  function addUpNextTab(flexy) {
+    const panel = flexy?.querySelector('#secondary');
+    if (!panel || panel.querySelector(':scope > .jt-upnext-tab')) return;
+    const tab = document.createElement('div');
+    tab.className = 'jt-upnext-tab';
+    const label = document.createElement('span');
+    label.className = 'jt-upnext-label';
+    const key = document.createElement('kbd');
+    key.className = 'jt-key';
+    key.textContent = 'T';
+    tab.append(label, key);
+    panel.append(tab);
   }
 
   function syncPanelMode() {
@@ -254,16 +476,18 @@
     // the right with Up next under it (data-jt-chat-open). With chat hidden,
     // the panel is back.
     const chat = on() && chatOpen(flexy);
-    const mode = on() && !chat && !!flexy?.matches(PANEL_MODE);
-    // Suggested videos hidden (focus.css): unless there's a playlist or open
-    // chat, the side column is hidden.
-    const empty = settings.enabled && !!settings.hideSuggested && !flexy?.hasAttribute('playlist') && !chatOpen(flexy);
+    // Up next hidden (focus.css): unless there's a playlist or open chat, the
+    // side column is hidden. Side view would show an empty column, so the
+    // video stays centred.
+    const empty = settings.enabled && upNextOff() && !flexy?.hasAttribute('playlist') && !chatOpen(flexy);
+    const mode = on() && !chat && (!sideView || empty) && !!flexy?.matches(PANEL_MODE);
     upNextHidden = mode && !flexy.hasAttribute('playlist') && hiddenElsewhere(flexy);
     if (upNextHidden) {
       upNextWant = false;
       clearTimeout(upNextTimer);
       upNextPanel()?.removeAttribute('data-jt-upnext-open');
     }
+    if (mode) addUpNextTab(flexy);
     for (const f of document.querySelectorAll('ytd-watch-flexy')) {
       const mine = f === flexy;
       kit.setFlag(f, 'data-jt-panel', mode && mine);
@@ -278,16 +502,64 @@
     if (!mode) upNextPanel()?.removeAttribute('data-jt-upnext-open');
   }
 
+  // ---- Live chat: closed when a stream opens ----
+  // With "Show live chat" off, chat is closed once for each video (YouTube's
+  // own Hide chat button), so opening it again keeps it open. In the panel
+  // layout a "Show chat" tab sits on the right edge, above More videos.
+
+  let chatClosedFor = '';
+  let chatTab = null;
+
+  function chatFrame() {
+    const flexy = document.querySelector('ytd-watch-flexy:not([hidden])');
+    const chat = flexy?.querySelector('#chat');
+    return chat && flexy.hasAttribute('should-stamp-chat') && !chat.hidden ? chat : null;
+  }
+
+  function chatButton(chat) {
+    return chat?.querySelector('#show-hide-button button');
+  }
+
+  function syncChat() {
+    const chat = location.pathname === '/watch' ? chatFrame() : null;
+    const id = new URLSearchParams(location.search).get('v') || '';
+    if (settings.enabled && !settings.liveChat && chat && !chat.hasAttribute('collapsed') && id && chatClosedFor !== id) {
+      const button = chatButton(chat);
+      if (button) {
+        chatClosedFor = id;
+        button.click();
+      }
+    }
+    const show = !!chat && chat.hasAttribute('collapsed') && !!panelMode && !upNextHidden;
+    if (show && !chatTab) {
+      chatTab = document.createElement('button');
+      chatTab.type = 'button';
+      chatTab.className = 'jt-chat-tab';
+      chatTab.textContent = 'Show chat';
+      chatTab.addEventListener('click', () => {
+        chatButton(chatFrame())?.click();
+        schedule();
+      });
+    }
+    if (show && !chatTab.isConnected && document.body) document.body.append(chatTab);
+    if (!show) chatTab?.remove();
+  }
+
   // ---- Up next panel: opening and closing ----
   // Opens a moment after the pointer reaches the right edge (the last 48px) or
-  // the scrollbar. Closes a moment after it moves onto the page. After you
-  // click a video in it, it closes and stays shut until the pointer leaves it.
+  // the scrollbar. Closes a moment after it moves onto the page, or when the
+  // pointer leaves the window (to another screen). After you click a video in
+  // it, it closes and stays shut until the pointer leaves it.
+  //
+  // With hover off, clicking the More videos tab opens it, and clicking
+  // outside it, the tab again or Escape closes it.
   //
   // When hidden, the panel stays in place but invisible (watch.css). Off
   // screen, YouTube didn't always fill it or load more.
 
   const OPEN_DELAY = 120;
   const UPNEXT_ZONE = 48; // How far from the right edge pointing opens it.
+  const GUIDE_ZONE = 48; // The same at the left edge, for the rail.
   const CLOSE_DELAY = 60; // A short wait, so slipping off the edge doesn't close it.
   let upNextTimer = 0;
   let upNextWant = false;
@@ -317,6 +589,15 @@
     }, want ? OPEN_DELAY : CLOSE_DELAY);
   }
 
+  /** Opens or closes the panel now. */
+  function showUpNext(want) {
+    if (upNextHidden) want = false;
+    upNextWant = want;
+    clearTimeout(upNextTimer);
+    const panel = upNextPanel();
+    if (panel && panel.hasAttribute('data-jt-upnext-open') !== want) panel.toggleAttribute('data-jt-upnext-open', want);
+  }
+
   /** Over the browser's scrollbar. */
   function overScrollbar(e) {
     const width = html.clientWidth;
@@ -331,24 +612,65 @@
   }
 
   function onPointerOver(e) {
-    if (!on() || e.pointerType === 'touch') return;
+    if (!on() || !hover() || e.pointerType === 'touch') return;
     const target = e.target instanceof Element ? e.target : null;
     if (target) syncPeekHover(target);
     if (!panelMode) return;
-    const panel = !!target?.closest('ytd-watch-flexy #secondary') || overScrollbar(e) || atRightEdge(e);
+    const panel = !target?.closest('.jt-chat-tab') && (!!target?.closest('ytd-watch-flexy #secondary') || overScrollbar(e) || atRightEdge(e));
     if (!panel) upNextSuppressed = false;
     setUpNext(panel && !upNextSuppressed);
   }
 
-  // Moving onto the scrollbar: some browsers only send this event as the
-  // pointer leaves the page.
+  /** The pointer left the window, e.g. for another screen. */
+  function leftWindow(e) {
+    return e.clientX < 0 || e.clientY < 0 || e.clientX >= window.innerWidth || e.clientY >= window.innerHeight;
+  }
+
+  // Leaving the page: out of the window, both panels close (they'd stay open
+  // with no more pointer events). Onto the scrollbar, More videos opens: some
+  // browsers only send this event then.
   function onPointerOut(e) {
-    if (!on() || !panelMode || e.relatedTarget || e.pointerType === 'touch') return;
-    if (e.clientX >= html.clientWidth - 4 && !upNextSuppressed) setUpNext(true);
+    if (!on() || !hover() || e.relatedTarget || e.pointerType === 'touch') return;
+    const scrollbar = !leftWindow(e) && e.clientX >= html.clientWidth - 4 && html.clientWidth < window.innerWidth;
+    if (!scrollbar) {
+      setPeek(false);
+      if (panelMode) showUpNext(false);
+      upNextSuppressed = false;
+      return;
+    }
+    if (panelMode && !upNextSuppressed) setUpNext(true);
   }
 
   function onPointerMove(e) {
-    if (on() && panelMode && !upNextSuppressed && (overScrollbar(e) || atRightEdge(e))) setUpNext(true);
+    if (e.target instanceof Element && e.target.closest('.jt-chat-tab')) return;
+    if (on() && hover() && panelMode && !upNextSuppressed && (overScrollbar(e) || atRightEdge(e))) setUpNext(true);
+  }
+
+  /** Clicks with hover off: the tab opens the panel, outside closes it. */
+  function clickUpNext(e) {
+    if (!on() || !panelMode || upNextHidden) return;
+    const target = e.target instanceof Element ? e.target : null;
+    const panel = upNextPanel();
+    if (!target || !panel) return;
+    const open = panel.hasAttribute('data-jt-upnext-open');
+    // Closed, only its tab (and hover strip) can be clicked, and the click
+    // lands on the panel itself.
+    if (target === panel || target.closest('.jt-upnext-tab')) {
+      showUpNext(hover() || !open);
+      return;
+    }
+    if (!open || hover() || panel.contains(target) || target.closest('ytd-popup-container, tp-yt-iron-dropdown')) return;
+    showUpNext(false);
+    // Closing it over the video doesn't also pause the video.
+    if (target.closest('#movie_player')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }
+
+  function onKeyDown(e) {
+    if (e.key !== 'Escape' || !on() || !panelMode || kit.typingIn(e)) return;
+    if (upNextPanel()?.hasAttribute('data-jt-upnext-open')) showUpNext(false);
   }
 
   function onUpNextClick(e) {
@@ -367,10 +689,8 @@
     }
     const link = e.target instanceof Element ? e.target.closest('ytd-watch-flexy #secondary a[href]') : null;
     if (!link || !panelMode) return;
-    upNextSuppressed = true;
-    upNextWant = false;
-    clearTimeout(upNextTimer);
-    upNextPanel()?.removeAttribute('data-jt-upnext-open');
+    upNextSuppressed = hover();
+    showUpNext(false);
   }
 
   // Scrolling the panel: YouTube loads more videos when the page scrolls, so
@@ -422,6 +742,11 @@
     upNextZone = right;
     const value = `${Math.round(right)}px`;
     if (html.style.getPropertyValue('--jt-upnext-zone') !== value) html.style.setProperty('--jt-upnext-zone', value);
+    // The left strip (rail) stops 8px before the page's content, so it never
+    // covers comments or their buttons (48px at most, never under 12px).
+    const left = edges ? Math.max(12, Math.min(GUIDE_ZONE, edges.left - 8)) : GUIDE_ZONE;
+    const leftValue = `${Math.round(left)}px`;
+    if (html.style.getPropertyValue('--jt-guide-zone') !== leftValue) html.style.setProperty('--jt-guide-zone', leftValue);
   }
 
   // ---- The icon rail: shows when you point at the left edge ----
@@ -437,7 +762,7 @@
   }
 
   function syncGuideZone() {
-    const want = on() && location.pathname === '/watch';
+    const want = on() && hover() && location.pathname === '/watch';
     if (want && !guideZone) {
       guideZone = document.createElement('div');
       guideZone.className = 'jt-guide-zone';
@@ -551,7 +876,8 @@
     const columns = flexy?.querySelector('#columns');
     const player = flexy?.querySelector('#movie_player');
     if (!columns || !player || getComputedStyle(columns).display !== 'flex') return false;
-    if (!flexy.hasAttribute('is-two-columns_') || !flexy.matches(PANEL_MODE) || flexy.hasAttribute('theater')) return true;
+    if (settings.enabled && settings.hideVideo) return true;
+    if (!flexy.hasAttribute('is-two-columns_') || !flexy.matches(PANEL_MODE) || flexy.hasAttribute('theater') || (sideView && !upNextOff())) return true;
     const rect = player.getBoundingClientRect();
     if (rect.width < 100) return false;
     const width = html.clientWidth;
@@ -772,23 +1098,27 @@
         return;
       }
       syncActions();
+      leaveYouTubeTheater();
       syncPanelMode();
+      syncChat();
       syncUpNextZone();
     }, 150);
   }
 
   function onClickCapture(e) {
-    if (!on()) return;
     const target = e.target instanceof Element ? e.target : null;
-    if (!target) return;
+    if (!target || !settings.enabled) return;
+    if (target.closest('ytd-watch-flexy .ytp-settings-button')) {
+      // Before YouTube opens the menu.
+      syncPlayerMenu();
+      requestAnimationFrame(fitSettingsMenu);
+      return;
+    }
+    if (!on()) return;
     if (!target.closest('ytd-popup-container')) actionsClickAt = 0; // Another menu, not the ⋮ under the video.
     if (target.closest(`${ACTIONS} > :is(#button-shape, yt-icon-button#button)`)) {
       actionsClickAt = performance.now();
       for (const delay of [0, 60, 200, 500]) setTimeout(syncActionsMenu, delay);
-    } else if (target.closest('ytd-watch-flexy .ytp-settings-button')) {
-      // Before YouTube opens the menu.
-      syncPlayerMenu();
-      requestAnimationFrame(fitSettingsMenu);
     }
   }
 
@@ -797,8 +1127,12 @@
     attached = true;
     window.addEventListener('click', onClickCapture, true);
     window.addEventListener('click', onUpNextClick, true);
+    window.addEventListener('click', clickUpNext, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onTheatreKey, true);
     window.addEventListener('click', rememberSbLabel, true);
     window.addEventListener('auxclick', rememberSbLabel, true);
+    for (const type of ['loadeddata', 'playing', 'timeupdate']) document.addEventListener(type, onMediaEvent, true);
     document.addEventListener('pointerover', onPointerOver, true);
     document.addEventListener('pointerout', onPointerOut, true);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
@@ -838,11 +1172,13 @@
 
   function update(next) {
     settings = next;
-    if (on() || revealOn() || posterOn() || (next.enabled && (next.sponsorTag || next.hideSuggested))) attach();
+    if (on() || revealOn() || posterOn() || next.enabled) attach();
+    syncLoop();
     syncPoster();
     syncActions();
     syncPlayerMenu();
     syncPanelMode();
+    syncChat();
     syncUpNextZone();
     syncGuideZone();
   }

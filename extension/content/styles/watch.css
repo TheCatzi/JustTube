@@ -21,6 +21,11 @@
  */
 
 /* ---------- Up next ("More videos"): a panel that slides out from the right ---------- */
+/* The tab only shows in the panel layout. */
+.jt-upnext-tab {
+  display: none;
+}
+
 /* Only with the two-column layout, and not while a side panel you opened
    (transcript, chapters, clip…) is showing. Live chat goes in the panel only
    while it's hidden ("Hide chat"). Open, YouTube's layout stays, with Up
@@ -116,9 +121,12 @@
     pointer-events: none;
   }
 
-  /* …shown by a "More videos" tab half-way down the edge. */
-  & #secondary::after {
-    content: "More videos";
+  /* …shown by a "More videos" tab half-way down the edge (watch.js adds it),
+     with the T key hint (T shows Up next beside the video). */
+  & #secondary > .jt-upnext-tab {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     position: absolute;
     z-index: 1;
     top: 50%;
@@ -140,15 +148,29 @@
     transition: opacity 150ms ease;
   }
 
-  & #secondary:is([data-jt-upnext-open], :focus-within)::after {
+  & #secondary > .jt-upnext-tab .jt-upnext-label::before {
+    content: "More videos";
+  }
+
+  & #secondary > .jt-upnext-tab .jt-key {
+    writing-mode: horizontal-tb;
+    transform: rotate(180deg);
+  }
+
+  & #secondary:is([data-jt-upnext-open], :focus-within) > .jt-upnext-tab {
     opacity: 0;
     pointer-events: none;
+  }
+
+  /* The tab can be clicked too. */
+  & #secondary > .jt-upnext-tab {
+    cursor: pointer;
   }
 
   /* Another extension hides the suggested videos (watch.js): no tab or hover
      strip. The panel itself isn't hidden, since it holds YouTube's ads. */
   &[data-jt-upnext-hidden] #secondary::before,
-  &[data-jt-upnext-hidden] #secondary::after {
+  &[data-jt-upnext-hidden] #secondary > .jt-upnext-tab {
     display: none;
   }
 
@@ -164,12 +186,85 @@
   }
 }
 
+/* More videos size (data-jt-panel-size): the thumbnails and titles of Up
+   next, in the More videos panel or beside the video, are smaller or
+   bigger; the panel gets narrower or wider to match. Medium is YouTube's
+   own size. YouTube sets the thumbnail's width inline. */
+:root[data-jt="on"][data-jt-panel-size="small"] ytd-watch-flexy {
+  --jt-panel-thumb: 128px;
+  --jt-panel-title: 1.3rem;
+  --jt-panel-title-line: 1.8rem;
+  --jt-panel-meta: 1.2rem;
+  --jt-panel-extra: -48px;
+}
+
+:root[data-jt="on"][data-jt-panel-size="large"] ytd-watch-flexy {
+  --jt-panel-thumb: 224px;
+  --jt-panel-title: 1.6rem;
+  --jt-panel-title-line: 2.2rem;
+  --jt-panel-meta: 1.3rem;
+  --jt-panel-extra: 96px;
+}
+
+:root[data-jt="on"][data-jt-simple-watch="on"]:is([data-jt-panel-size="small"], [data-jt-panel-size="large"]) ytd-watch-flexy[data-jt-panel] #secondary {
+  width: min(calc(var(--ytd-watch-flexy-sidebar-width, 402px) + 32px + var(--jt-panel-extra)), 90vw) !important;
+}
+
+:root[data-jt="on"]:is([data-jt-panel-size="small"], [data-jt-panel-size="large"]) ytd-watch-flexy {
+  & #related .ytLockupViewModelHorizontal .ytLockupViewModelContentImage,
+& #related .yt-lockup-view-model--horizontal .yt-lockup-view-model__content-image {
+    width: var(--jt-panel-thumb) !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+
+  & #related .ytLockupMetadataViewModelTitle,
+& #related .yt-lockup-metadata-view-model__title {
+    font-size: var(--jt-panel-title) !important;
+    line-height: var(--jt-panel-title-line) !important;
+    max-height: none !important;
+  }
+
+  & #related .ytContentMetadataViewModelMetadataText,
+& #related .yt-content-metadata-view-model__metadata-text {
+    font-size: var(--jt-panel-meta) !important;
+  }
+
+  /* Older card types. */
+  & #related ytd-compact-video-renderer ytd-thumbnail,
+& #related ytd-compact-radio-renderer ytd-thumbnail,
+& #related ytd-compact-playlist-renderer ytd-playlist-thumbnail {
+    width: var(--jt-panel-thumb) !important;
+    height: auto !important;
+    aspect-ratio: 16 / 9;
+  }
+
+  & #related ytd-compact-video-renderer #video-title,
+& #related ytd-compact-radio-renderer #video-title,
+& #related ytd-compact-playlist-renderer #video-title {
+    font-size: var(--jt-panel-title) !important;
+    line-height: var(--jt-panel-title-line) !important;
+    max-height: calc(var(--jt-panel-title-line) * 2) !important;
+  }
+
+  & #related yt-lockup-view-model,
+& #related ytd-compact-video-renderer,
+& #related ytd-compact-playlist-renderer,
+& #related ytd-compact-radio-renderer {
+    contain-intrinsic-size: auto calc(var(--jt-panel-thumb) * 9 / 16);
+  }
+}
+
+/* "Hover to open sidebar" off: no hover strip, only the tab opens it. */
+:root[data-jt="on"][data-jt-simple-watch="on"][data-jt-hover-sidebars="off"] ytd-watch-flexy[data-jt-panel] #secondary::before {
+  display: none;
+}
+
 /* Live chat open (data-jt-chat-open): no panel, YouTube's layout with the
    chat on the right and Up next under it. "Hide chat" brings the panel back. */
 
-/* Suggested videos hidden (focus.css): the tab names what's left in the
-   panel. */
-:root[data-jt="on"][data-jt-simple-watch="on"][data-jt-hide-suggested="on"] ytd-watch-flexy[data-jt-panel][playlist] #secondary::after {
+/* Up next hidden (focus.css): the tab names what's left in the panel. */
+:root[data-jt="on"][data-jt-simple-watch="on"][data-jt-hide-up-next="on"] ytd-watch-flexy[data-jt-panel][playlist] #secondary > .jt-upnext-tab .jt-upnext-label::before {
   content: "Playlist";
 }
 
@@ -192,11 +287,11 @@
   visibility: hidden !important;
 }
 
-:root[data-jt="on"][data-jt-simple-watch="on"] #watch-page-skeleton #related {
+:root[data-jt="on"][data-jt-simple-watch="on"]:not([data-jt-side-view]) #watch-page-skeleton #related {
   display: none !important;
 }
 
-:root[data-jt="on"][data-jt-simple-watch="on"] #watch-page-skeleton #info-container {
+:root[data-jt="on"][data-jt-simple-watch="on"]:not([data-jt-side-view]) #watch-page-skeleton #info-container {
   margin-inline: auto;
 }
 
@@ -213,7 +308,8 @@
 }
 
 /* ---------- The icon rail when you point at the left edge ---------- */
-/* An invisible strip along the left edge (watch.js). Pointing at it slides
+/* An invisible strip along the left edge (watch.js; narrower when the page's
+   content is closer). Pointing at it slides
    in the 72px icon rail (data-jt-peek, styled in layout.css). The strip
    stays under the rail, so the pointer never lands on the page while it
    slides in. */
@@ -223,7 +319,7 @@
   top: var(--ytd-masthead-height, 56px);
   bottom: 0;
   left: 0;
-  width: 48px;
+  width: var(--jt-guide-zone, 48px);
 }
 
 :root[data-jt="on"]:not([data-jt-simple-watch="on"]) .jt-guide-zone {
@@ -495,8 +591,110 @@
   display: none !important;
 }
 
-:root[data-jt="on"] .html5-video-player .jt-ytp-item .ytp-menuitem-icon svg {
-  fill: #fff;
+/* ⚙ menu: JustTube's switches (Autoplay, Loop, Theatre mode, Miniplayer,
+   Play on TV) are one row of tiles under YouTube's rows (watch.js). The
+   menu is a CSS table, so the row is a table row with one cell, and the
+   tiles span the row from it. A tile that's on is lighter. */
+:root[data-jt="on"] .html5-video-player .jt-ytp-tiles {
+  display: table-row;
+  position: relative;
+}
+
+/* Wide enough for five tiles with their names. */
+:root[data-jt="on"] .html5-video-player .ytp-panel-menu:has(> .jt-ytp-tiles) {
+  min-width: 368px;
+}
+
+:root[data-jt="on"] .html5-video-player .jt-ytp-tiles-cell {
+  display: table-cell;
+  height: 81px;
+  padding: 0;
+}
+
+:root[data-jt="on"] .html5-video-player .jt-ytp-tiles-inner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+}
+
+:root[data-jt="on"] .html5-video-player .jt-ytp-tile {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: 1 1 0;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 64px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.06);
+  color: rgb(255 255 255 / 0.7);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+:root[data-jt="on"] .html5-video-player .jt-ytp-tile[hidden] {
+  display: none;
+}
+
+:root[data-jt="on"] .html5-video-player .jt-ytp-tile:hover,
+:root[data-jt="on"] .html5-video-player .jt-ytp-tile:focus-visible {
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+  outline: none;
+}
+
+:root[data-jt="on"] .html5-video-player .jt-ytp-tile[aria-pressed="true"] {
+  background: rgb(255 255 255 / 0.22);
+  color: #fff;
+}
+
+:root[data-jt="on"] .html5-video-player .jt-ytp-tile[aria-pressed="true"]:hover {
+  background: rgb(255 255 255 / 0.28);
+}
+
+:root[data-jt="on"] .html5-video-player .jt-ytp-tile-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+
+:root[data-jt="on"] .html5-video-player .jt-ytp-tile-icon svg {
+  width: 24px !important;
+  height: 24px !important;
+  fill: currentColor;
+}
+
+:root[data-jt="on"] .html5-video-player .jt-ytp-tile-icon svg path:not([fill="none"]) {
+  fill: currentColor;
+}
+
+:root[data-jt="on"] .html5-video-player .jt-ytp-tile-icon svg path[stroke] {
+  stroke: currentColor;
+}
+
+:root[data-jt="on"] .html5-video-player .jt-ytp-tile-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* YouTube's rows are a little shorter, so the menu fits without scrolling. */
+:root[data-jt="on"] .ytp-delhi-modern .ytp-settings-menu .ytp-panel-menu > .ytp-menuitem:not(.ytp-menuitem-with-footer) {
+  height: 40px;
 }
 
 /* ---------- Starting a video: its thumbnail, not a black screen ---------- */
@@ -633,7 +831,7 @@
   height: 28px;
   padding: 0 12px !important;
   border: 0 !important;
-  border-radius: 999px !important;
+  border-radius: var(--jt-r-pill) !important;
   background: rgba(255, 255, 255, 0.08) !important;
   color: #e8e8ea !important;
   font-family: inherit !important;
@@ -751,7 +949,7 @@
   height: 36px !important;
   margin: auto 4px !important;
   padding: 0 14px 0 6px;
-  border-radius: 999px;
+  border-radius: var(--jt-r-pill);
   background: rgba(63, 191, 92, 0.16);
   color: var(--jt-sb) !important;
   font-weight: 600;
@@ -790,7 +988,7 @@
   height: auto !important;
   padding: 2px 10px !important;
   border: var(--jt-line) solid color-mix(in srgb, var(--jt-ad) 45%, transparent);
-  border-radius: 999px !important;
+  border-radius: var(--jt-r-pill) !important;
   background: transparent !important;
   color: var(--jt-ad) !important;
   font-size: 1.3rem !important;
@@ -830,4 +1028,162 @@
 :root[data-jt="on"][data-jt-sponsor-tag="on"] .sponsorBlockTooltip.sbTriangle.sbTopTriangle::after {
   border-top-color: transparent !important;
   border-bottom-color: rgba(24, 24, 27, 0.96) !important;
+}
+
+/* ---------- Small player while scrolling ---------- */
+/* float.js sets data-jt-float when the video's place scrolls off screen. The
+   player's box moves to the bottom-right corner; its place keeps its size,
+   so the page doesn't jump. Under the More videos panel, and clear of its
+   hover strip. */
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] #player-container {
+  position: fixed !important;
+  z-index: 999 !important;
+  top: auto !important;
+  left: auto !important;
+  right: var(--jt-float-right, calc(var(--jt-upnext-zone, 24px) + 16px)) !important;
+  bottom: var(--jt-float-bottom, 24px) !important;
+  width: min(400px, 40vw) !important;
+  height: auto !important;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--jt-r-md);
+  background: #000;
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.45);
+  animation: jt-float-in var(--jt-motion) var(--jt-ease);
+}
+
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] #player-container #movie_player,
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] #player-container #container.ytd-player,
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] #player-container ytd-player {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 0 !important;
+}
+
+/* Dragging (float.js): it follows the pointer. */
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float]:not([data-jt-float-dragging]) #player-container #movie_player {
+  cursor: grab;
+}
+
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float-dragging] #player-container,
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float-dragging] #player-container * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+@keyframes jt-float-in {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+
+/* ↑ and ✕ at the top right, when you point at the box. */
+:root[data-jt="on"] .jt-float-bar {
+  display: none;
+}
+
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] .jt-float-bar {
+  position: absolute;
+  z-index: 100;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] #player-container:hover .jt-float-bar,
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] .jt-float-bar:focus-within {
+  opacity: 1;
+}
+
+:root[data-jt="on"] .jt-float-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+:root[data-jt="on"] .jt-float-button:hover,
+:root[data-jt="on"] .jt-float-button:focus-visible {
+  background: rgb(0 0 0 / 0.85);
+}
+
+:root[data-jt="on"] .jt-float-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* JustTube's tooltip, under the button. */
+:root[data-jt="on"] .jt-float-button::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  padding: 4px 8px;
+  border-radius: var(--jt-r-xs);
+  background: rgb(28 28 28 / 0.9);
+  color: #fff;
+  font: 500 1.2rem/1.6rem "Roboto", "Arial", sans-serif;
+  font-family: inherit;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+:root[data-jt="on"] .jt-float-button:is(:hover, :focus-visible)::after {
+  opacity: 1;
+  transition-delay: 300ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-jt="on"] ytd-watch-flexy[data-jt-float] #player-container {
+    animation: none;
+  }
+}
+
+/* ---------- Show chat tab ---------- */
+/* Live chat closed in the panel layout (watch.js): a tab on the right edge,
+   above the More videos tab, opens it. */
+:root[data-jt="on"] .jt-chat-tab {
+  position: fixed;
+  z-index: 1001;
+  top: calc((100vh + var(--ytd-masthead-height, 56px)) / 2 - 80px);
+  right: 0;
+  padding: 16px 8px;
+  writing-mode: vertical-rl;
+  transform: translateY(-100%) rotate(180deg);
+  border: var(--jt-line) solid var(--jt-hairline-strong);
+  border-left: 0;
+  border-radius: 0 var(--jt-r-sm) var(--jt-r-sm) 0;
+  background: var(--jt-surface-hover);
+  color: var(--jt-text);
+  font: inherit;
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.6rem;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+:root[data-jt="on"] .jt-chat-tab:hover,
+:root[data-jt="on"] .jt-chat-tab:focus-visible {
+  background: var(--jt-hairline-strong);
+}
+
+:root:not([data-jt="on"]) .jt-chat-tab {
+  display: none;
 }

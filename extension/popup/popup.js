@@ -3,7 +3,10 @@
 
   const { api } = globalThis.JustTube;
 
-  document.getElementById('version').textContent = `v${api.runtime.getManifest().version}`;
+  // The review link goes to the store this copy came from.
+  if (api.runtime.getURL('').startsWith('moz-extension:')) {
+    document.getElementById('review-link').href = 'https://addons.mozilla.org/firefox/addon/justtube-for-youtube/reviews/';
+  }
 
   // Opened from the settings button in YouTube's top bar. Matches YouTube's
   // light/dark mode and tells the page how big the panel is.
@@ -25,9 +28,31 @@
     }).observe(document.body);
   }
 
+  // First open after installing: a note that more settings are in All
+  // settings (background.js sets showSettingsHint). After an update with new
+  // settings that haven't been looked at yet (whatsNewSeen, set on the
+  // settings page), it says so instead. Got it or All settings removes it for
+  // good.
+  const { WHATS_NEW } = globalThis.JustTube;
+  const hint = document.getElementById('settings-hint');
+  function closeHint() {
+    hint.hidden = true;
+    api.storage.local.remove('showSettingsHint').catch(() => {});
+    api.storage.local.set({ whatsNewHint: WHATS_NEW }).catch(() => {});
+  }
+  api.storage.local.get(['showSettingsHint', 'whatsNewSeen', 'whatsNewHint']).then((s) => {
+    const updated = s.whatsNewSeen !== WHATS_NEW && s.whatsNewHint !== WHATS_NEW;
+    if (!s.showSettingsHint && updated) {
+      document.getElementById('settings-hint-text').textContent = 'New settings are in All settings.';
+    }
+    hint.hidden = !s.showSettingsHint && !updated;
+  }, () => {});
+  document.getElementById('settings-hint-close').addEventListener('click', closeHint);
+
   // Closes only once the settings tab is open: Firefox drops the request if
   // the menu goes away first.
   document.getElementById('open-options').addEventListener('click', async () => {
+    if (!hint.hidden) closeHint();
     try {
       await api.runtime.sendMessage({ type: 'jt:open-options' });
     } catch {

@@ -64,16 +64,18 @@
 
   /** Settings put on <html> as data-attributes for the stylesheets. */
   const ATTRS = {
-    dimThumbnails: 'data-jt-dim-thumbs',
     fadeIn: 'data-jt-fade-in',
     flatPlayer: 'data-jt-flat-player',
     // Read by quality.js.
     quality: 'data-jt-quality',
+    // Read by speed.js.
+    speed: 'data-jt-speed',
     adSkip: 'data-jt-ad-skip', // Also read by ads.js.
     shorts: 'data-jt-shorts',
     quietSidebar: 'data-jt-quiet-sidebar',
     hideFeedChips: 'data-jt-hide-feed-chips',
     hideVoiceSearch: 'data-jt-hide-voice',
+    hideKeyHints: 'data-jt-hide-key-hints',
     youLinks: 'data-jt-you',
     hidePlayables: 'data-jt-hide-playables',
     hideMixes: 'data-jt-hide-mixes',
@@ -81,8 +83,15 @@
     searchGrid: 'data-jt-search-grid',
     iconOnlyMiniGuide: 'data-jt-icon-guide',
     columns: 'data-jt-columns',
+    corners: 'data-jt-corners',
+    titleSize: 'data-jt-title-size',
+    font: 'data-jt-font',
+    textSize: 'data-jt-text-size',
     quietPlayer: 'data-jt-quiet-player',
     simpleWatch: 'data-jt-simple-watch',
+    hoverSidebars: 'data-jt-hover-sidebars',
+    panelSize: 'data-jt-panel-size',
+    floatPlayer: 'data-jt-float-player',
     moveCreate: 'data-jt-move-create',
     groupMenu: 'data-jt-group-menu',
     hideAds: 'data-jt-hide-ads',
@@ -96,6 +105,8 @@
     subsLatestOnly: 'data-jt-subs-latest',
     subscriptionsButton: 'data-jt-subs-button',
     hideSuggested: 'data-jt-hide-suggested',
+    hideUpNext: 'data-jt-hide-up-next',
+    hideVideo: 'data-jt-hide-video',
     hideEndFeed: 'data-jt-hide-end-feed',
     hideEndCards: 'data-jt-hide-end-cards',
     hideComments: 'data-jt-hide-comments',
@@ -115,8 +126,13 @@
       const v = s[key];
       attrs[name] = typeof v === 'boolean' ? (v ? 'on' : 'off') : v;
     }
-    // Hiding suggested videos also makes Home a search page.
-    if (s.hideSuggested) attrs['data-jt-search-home'] = 'on';
+    // Hiding all suggested videos also makes Home a search page and hides Up
+    // next.
+    if (s.hideSuggested) {
+      attrs['data-jt-search-home'] = 'on';
+      attrs['data-jt-hide-up-next'] = 'on';
+    }
+    attrs['data-jt-dim-thumbs'] = s.dimLevel < 100 ? 'on' : 'off';
     return attrs;
   }
 
@@ -124,6 +140,8 @@
     for (const [name, value] of Object.entries(attrsFor(s))) {
       if (root.getAttribute(name) !== value) root.setAttribute(name, value);
     }
+    const dim = String(s.dimLevel / 100);
+    if (root.style.getPropertyValue('--jt-dim') !== dim) root.style.setProperty('--jt-dim', dim);
     setDark(wantDark(s));
   }
 

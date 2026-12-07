@@ -1,7 +1,8 @@
 /*
  * Background script. Gets dislike counts from the Return YouTube Dislike API
- * for the content script, hands it the waiting music, and opens the settings
- * page for the small menu.
+ * for the content script, hands it the waiting music, opens the settings
+ * page for the small menu, and marks a new install so YouTube shows where the
+ * settings button is (header-button.js).
  *
  * The dislike request is made here because YouTube's page blocks it. Only the
  * video ID is sent, no cookies. The music is read here too: Chrome logs an
@@ -45,6 +46,15 @@ function getLiftMusic() {
     });
   return liftMusic;
 }
+
+api.runtime.onInstalled.addListener(({ reason }) => {
+  // A new install starts with the centred video (theatre mode).
+  // Everything is new to a new install, so it skips the "New in this update"
+  // list (same name as WHATS_NEW in shared/settings.js).
+  if (reason === 'install') {
+    api.storage.local.set({ showIntro: true, showSettingsHint: true, sideView: false, whatsNewSeen: 'after-1.1.3' });
+  }
+});
 
 api.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === 'jt:open-options') {

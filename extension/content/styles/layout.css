@@ -1188,7 +1188,8 @@
 /* Rows in an open group sit a step in from their header. */
 :root[data-jt="on"] #sections > [data-jt-menu-group] :where(tp-yt-paper-item):not(.jt-w),
 :root[data-jt="on"] #sections > [data-jt-menu-group] .jt-menu-item,
-:root[data-jt="on"] #sections > [data-jt-menu-group] :where(yt-list-item-view-model):not(.jt-w) {
+:root[data-jt="on"] #sections > [data-jt-menu-group] :where(yt-list-item-view-model):not(.jt-w),
+:root[data-jt="on"] #sections > [data-jt-menu-group] :where(ytd-toggle-theme-compact-link-renderer):not(.jt-w) {
   padding-left: 28px !important;
 }
 
@@ -1592,8 +1593,8 @@
 }
 
 /* A "/" key at the end of the search box, so you can find the shortcut
-   (enhance.js). It hides when the box has text (the X then sits there) or is
-   focused. Spacing: 10px from the box's right edge, 8px from the X. */
+   (enhance.js). It hides when the box has text (the X then sits there), is
+   focused, or with "Hide keyboard shortcut hints". Spacing: 10px from the box's right edge, 8px from the X. */
 :root[data-jt="on"] ytd-masthead .ytSearchboxComponentInputBox {
   display: flex;
   align-items: center;
@@ -1626,6 +1627,29 @@
   margin-left: 0;
   border-width: 0;
   opacity: 0;
+}
+
+:root[data-jt="on"][data-jt-hide-key-hints="on"] ytd-masthead .ytSearchboxComponentInputBox::after,
+:root[data-jt="on"][data-jt-hide-key-hints="on"] .jt-key {
+  display: none;
+}
+
+/* A keyboard key hint on JustTube's own controls, like the search box's /. */
+:root[data-jt="on"] .jt-key {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: var(--jt-line) solid var(--jt-hairline-strong);
+  border-radius: var(--jt-r-xs);
+  color: var(--jt-text-2);
+  font: inherit;
+  font-size: 1.2rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1;
 }
 
 /* ---------- Channel Videos tab: sort chips ---------- */
@@ -1883,6 +1907,46 @@
 :root[data-jt="on"] ytd-multi-page-menu-renderer[menu-style="multi-page-menu-style-type-notifications"] {
   width: 400px !important;
   height: min(560px, calc(100vh - 96px)) !important;
+}
+
+/* Clicking a comment notification opens the comment in a second menu inside
+   this one. YouTube makes it 480px wide, wider than the panel, so it scrolled
+   sideways. It fills the panel instead, and long words wrap. Only the
+   comments inside it scroll. */
+:root[data-jt="on"] ytd-multi-page-menu-renderer[menu-style="multi-page-menu-style-type-notifications"] > #submenu {
+  display: flex !important;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-width: 100%;
+  overflow: hidden !important;
+}
+
+/* It fills the space left under the panel's header (a flex item, not a
+   percentage height), and is never taller than the panel, so its list
+   scrolls. */
+:root[data-jt="on"] ytd-multi-page-menu-renderer[menu-style="multi-page-menu-style-type-notifications"] ytd-multi-page-menu-renderer[menu-style="multi-page-menu-style-type-comments"] {
+  box-sizing: border-box;
+  width: 100% !important;
+  max-width: 100% !important;
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto !important;
+  max-height: min(560px, calc(100vh - 96px));
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+
+:root[data-jt="on"] ytd-multi-page-menu-renderer[menu-style="multi-page-menu-style-type-comments"] > #container {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+}
+
+:root[data-jt="on"] ytd-multi-page-menu-renderer[menu-style="multi-page-menu-style-type-notifications"] #submenu #content-text {
+  overflow-wrap: anywhere;
 }
 
 :root[data-jt="on"] ytd-multi-page-menu-renderer[menu-style="multi-page-menu-style-type-notifications"] ytd-simple-menu-header-renderer {
@@ -2840,6 +2904,24 @@
   transition: none !important;
 }
 
+/* The docked sidebar's contents are set visible on their own (by YouTube and
+   by the rail above), so hiding the outer box alone left them invisible but
+   still clickable at the window's left edge. */
+:root[data-jt="on"][data-jt-to-watch] tp-yt-app-drawer#guide #contentContainer:not(#jt-w) {
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: none !important;
+}
+
+/* The watch page has no sidebar: while it's closed, nothing of it shows or
+   catches clicks, unless the icon rail is peeking or has just closed
+   (watch.css). Hidden after the closing slide. */
+:root[data-jt="on"]:not([data-jt-peek], [data-jt-peek-closing], [data-jt-peek-out]) ytd-app[is-watch-page] tp-yt-app-drawer#guide:not([opened]) #contentContainer {
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: transform var(--jt-motion) var(--jt-ease), clip-path var(--jt-motion) var(--jt-ease), visibility 0s linear var(--jt-motion) !important;
+}
+
 /* While the sidebar animation runs (motion.js), cards can be past the page's
    edge, so they aren't cut off then. */
 :root[data-jt="on"][data-jt-sliding] ytd-browse {
@@ -2893,6 +2975,21 @@
   padding-right: var(--jt-page-gutter) !important;
   margin: 0 !important;
   box-sizing: border-box;
+}
+
+/* The pinned chip bar spans from the sidebar to the window's right edge
+   (the header's padding moved it right and past the edge), and its first
+   chip lines up with the first card. */
+:root[data-jt="on"] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer > #header ytd-feed-filter-chip-bar-renderer:not([not-sticky]) #chips-wrapper,
+:root[data-jt="on"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer > #header ytd-feed-filter-chip-bar-renderer:not([not-sticky]) #chips-wrapper {
+  margin-left: calc(var(--jt-page-gutter) * -1) !important;
+}
+
+:root[data-jt="on"] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer > #header ytd-feed-filter-chip-bar-renderer:not([not-sticky]) #chips-content,
+:root[data-jt="on"] ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer > #header ytd-feed-filter-chip-bar-renderer:not([not-sticky]) #chips-content {
+  max-width: none !important;
+  padding-left: calc(var(--ytd-rich-grid-gutter-margin, 16px) + var(--jt-page-gutter)) !important;
+  padding-right: calc(var(--ytd-rich-grid-gutter-margin, 16px) + var(--jt-page-gutter)) !important;
 }
 
 /* ---------- Videos per row on Home and Subscriptions ---------- */
@@ -3474,4 +3571,28 @@
   .jt-toast {
     transition: none;
   }
+}
+
+/* ---------- Title size setting (data-jt-title-size) ---------- */
+/* Video titles under thumbnails on Home, Subscriptions, channels and search.
+   Still two lines at most. Medium is YouTube's size. */
+:root[data-jt="on"][data-jt-title-size="small"] {
+  --jt-title-size: 1.4rem;
+  --jt-title-line: 2rem;
+}
+
+:root[data-jt="on"][data-jt-title-size="large"] {
+  --jt-title-size: 1.8rem;
+  --jt-title-line: 2.6rem;
+}
+
+:root[data-jt="on"]:not([data-jt-title-size="medium"]) ytd-rich-item-renderer .ytLockupMetadataViewModelTitle,
+:root[data-jt="on"]:not([data-jt-title-size="medium"]) ytd-rich-item-renderer .yt-lockup-metadata-view-model__title,
+:root[data-jt="on"]:not([data-jt-title-size="medium"]) ytd-rich-item-renderer #video-title,
+:root[data-jt="on"]:not([data-jt-title-size="medium"]) ytd-search .ytLockupMetadataViewModelTitle,
+:root[data-jt="on"]:not([data-jt-title-size="medium"]) ytd-search .yt-lockup-metadata-view-model__title,
+:root[data-jt="on"]:not([data-jt-title-size="medium"]) ytd-search ytd-video-renderer #video-title {
+  font-size: var(--jt-title-size, 1.6rem) !important;
+  line-height: var(--jt-title-line, 2.2rem) !important;
+  max-height: calc(var(--jt-title-line, 2.2rem) * 2) !important;
 }

@@ -11,8 +11,9 @@
   /** Every setting, its values and default. */
   const SCHEMA = {
     enabled: { type: 'bool', default: true },
-    // Thumbnails at 70% brightness until you point at the video.
-    dimThumbnails: { type: 'bool', default: false },
+    // Thumbnail brightness in percent until you point at the video. 100 = not
+    // dimmed.
+    dimLevel: { type: 'number', min: 0, max: 100, default: 100 },
     // Cards and shelves fade in when they load.
     fadeIn: { type: 'bool', default: true },
     searchGrid: { type: 'bool', default: true },
@@ -23,10 +24,21 @@
     iconOnlyMiniGuide: { type: 'bool', default: true },
     // Videos per row on Home and Subscriptions ('auto' = YouTube decides).
     columns: { type: 'enum', values: ['auto', '3', '4', '5'], default: '4' },
+    // Appearance
+    // How round corners are: thumbnails, the player, buttons, menus.
+    corners: { type: 'enum', values: ['square', 'small', 'medium', 'large'], default: 'medium' },
+    // Size of video titles under thumbnails on Home, Subscriptions and search.
+    titleSize: { type: 'enum', values: ['small', 'medium', 'large'], default: 'medium' },
+    // Inter (JustTube's) or YouTube's own fonts.
+    font: { type: 'enum', values: ['inter', 'youtube'], default: 'inter' },
+    // All of YouTube's text, in percent.
+    textSize: { type: 'enum', values: ['90', '100', '110', '120'], default: '100' },
     // Player
     // Quality every video starts at: YouTube's choice ('auto'), the highest
     // ('best'), or a height. Videos that don't go that high play at their best.
     quality: { type: 'enum', values: ['auto', 'best', '2160', '1440', '1080', '720', '480', '360'], default: 'auto' },
+    // Playback speed each video starts at; 'auto' leaves it to YouTube.
+    speed: { type: 'enum', values: ['auto', '0.5', '0.75', '1', '1.25', '1.5', '1.75', '2'], default: 'auto' },
     flatPlayer: { type: 'bool', default: true },
     // YouTube's preview when you point at a video.
     hoverPreview: { type: 'bool', default: true },
@@ -36,11 +48,23 @@
     // Music while an ad is muted.
     adMusic: { type: 'bool', default: true },
     quietPlayer: { type: 'bool', default: true },
+    // Dislike counts from Return YouTube Dislike. Off, nothing is sent there.
     showDislikes: { type: 'bool', default: true },
     // Minimal Video Player: Up next slides out from the right edge, Share,
     // Download… in the ⋮ menu, Autoplay, Theatre mode… in the ⚙ menu, and no
     // chips or labels over the video.
     simpleWatch: { type: 'bool', default: true },
+    // Minimal Video Player: pointing at the left or right edge opens the icon
+    // rail or More videos. Off, they open only with ☰ or the More videos tab.
+    hoverSidebars: { type: 'bool', default: true },
+    // Minimal Video Player: thumbnail and title size in the More videos panel.
+    panelSize: { type: 'enum', values: ['small', 'medium', 'large'], default: 'medium' },
+    // The video plays in a small player in the corner while scrolled off screen.
+    floatPlayer: { type: 'bool', default: true },
+    // Live chat opens with a stream. Off, it starts closed.
+    liveChat: { type: 'bool', default: false },
+    openDescription: { type: 'bool', default: false },
+    newestComments: { type: 'bool', default: false },
     // Profile menu
     moveCreate: { type: 'bool', default: true },
     // Subscribe/Unsubscribe in a video's ⋮ menu, with undo (Ctrl/⌘+Z).
@@ -56,6 +80,7 @@
     quietSidebar: { type: 'bool', default: true },
     hideFeedChips: { type: 'bool', default: true },
     hideVoiceSearch: { type: 'bool', default: true },
+    hideKeyHints: { type: 'bool', default: false }, // The "/" key in the search box.
     // Where History, Playlists, Watch later… go: in the sidebar under Channels,
     // in the profile menu, or where YouTube puts them.
     youLinks: { type: 'enum', values: ['sidebar', 'menu', 'youtube'], default: 'sidebar' },
@@ -78,6 +103,8 @@
     // Suggested videos everywhere: Up next, the end of video wall, the full
     // screen grid. Home becomes a search page.
     hideSuggested: { type: 'bool', default: false },
+    hideUpNext: { type: 'bool', default: false }, // Only the videos beside the video.
+    hideVideo: { type: 'bool', default: false }, // The whole player; the sound plays.
     hideEndFeed: { type: 'bool', default: false }, // The wall of videos at the end.
     hideEndCards: { type: 'bool', default: false }, // The creator's boxes at the end, and info cards.
     hideComments: { type: 'bool', default: false },
@@ -104,11 +131,11 @@
    * default, so an old saved choice can't leave one stuck.
    */
   const FIXED = new Set([
-    'fadeIn', 'iconOnlyMiniGuide', 'flatPlayer', 'quietPlayer', 'showDislikes',
+    'fadeIn', 'iconOnlyMiniGuide', 'flatPlayer', 'quietPlayer',
     'subscriptionsButton', 'subsLatestOnly', 'youLinks', 'moveCreate', 'groupMenu',
     'menuSubscribe', 'headerButton',
     'hideAds', 'hideChannelCard', 'hideSearchShelves', 'hideHomeShelves', 'sponsorTag',
-    'quietSidebar', 'hideMixes', 'hidePlayables', 'hideAi', 'hideFeedChips', 'hideVoiceSearch',
+    'hideMixes', 'hidePlayables', 'hideVoiceSearch',
     'hideSurveys',
   ]);
 
@@ -121,7 +148,10 @@
       const v = raw[key];
       if (spec.type === 'bool' && typeof v === 'boolean') out[key] = v;
       else if (spec.type === 'enum' && spec.values.includes(v)) out[key] = v;
+      else if (spec.type === 'number' && Number.isFinite(v)) out[key] = Math.min(spec.max, Math.max(spec.min, Math.round(v)));
     }
+    // Dim thumbnails was a switch (on = 70%).
+    if (!Number.isFinite(raw.dimLevel) && raw.dimThumbnails === true) out.dimLevel = 70;
     return out;
   }
 
@@ -174,8 +204,14 @@
     return () => api.storage.onChanged.removeListener(listener);
   }
 
+  // Names the "New in this update" list on the settings page. Change it (and
+  // the list in options.js) for the next update's list; background.js marks
+  // it seen on a new install.
+  const WHATS_NEW = 'after-1.1.3';
+
   globalThis.JustTube = Object.freeze({
     api,
+    WHATS_NEW,
     SCHEMA,
     DEFAULTS,
     normalize,

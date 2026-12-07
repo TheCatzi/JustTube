@@ -8,7 +8,7 @@
  *
  * Each part is one setting (shared/settings.js). A part that's already hidden
  * by another one (Buttons inside Video info) shows as hidden and can't be
- * clicked.
+ * clicked. A part without a rect has only a button.
  */
 (() => {
   'use strict';
@@ -23,7 +23,16 @@
    * rect: [x, y, w, h] in the drawing. bits: shapes inside the part, [x, y, w,
    * h, kind] (kind: '' bar, 'dot', 'pill', 'thumb', 'red', 'box').
    */
+  // The player, drawn under its other parts.
+  const PLAYER = [8, 30, 196, 106];
+
   const PARTS = [
+    {
+      key: 'hideVideo', label: 'Video player',
+      desc: 'Removes the video player. The sound keeps playing. K or Space plays and pauses.',
+      rect: PLAYER,
+      bits: [],
+    },
     {
       key: 'hideHeader', label: 'Top bar',
       desc: 'Logo, search and buttons. Comes back when you point at the top edge.',
@@ -85,8 +94,14 @@
       bits: [[0, 3, 36, 3, ''], [0, 9, 140, 3, ''], [0, 21, 30, 3, ''], [0, 27, 110, 3, '']],
     },
     {
-      key: 'hideSuggested', label: 'Suggested videos',
-      desc: 'Up next, the end-screen wall and the full-screen grid, everywhere. Home becomes a search page.',
+      key: 'hideSuggested', label: 'All suggested videos',
+      desc: 'Up next, the end-screen wall, the full-screen grid and the strip on a paused video. Home becomes a search page.',
+      rect: null,
+      bits: [],
+    },
+    {
+      key: 'hideUpNext', label: 'Up next', impliedBy: ['hideSuggested'],
+      desc: 'The videos beside the video. Suggestions elsewhere stay.',
       rect: [212, 30, 86, 238],
       bits: Array.from({ length: 7 }, (_, i) => [
         [0, 4 + i * 33, 38, 22, 'thumb'], [42, 6 + i * 33, 42, 4, ''], [42, 13 + i * 33, 30, 3, ''],
@@ -95,11 +110,8 @@
   ];
 
   // Button order, top to bottom down the page.
-  const CHIP_ORDER = ['hideHeader', 'hideSuggested', 'hideEndFeed', 'hideEndCards', 'hideVideoInfo', 'hideVideoChannel',
+  const CHIP_ORDER = ['hideHeader', 'hideSuggested', 'hideUpNext', 'hideVideo', 'hideEndFeed', 'hideEndCards', 'hideVideoInfo', 'hideVideoChannel',
     'hideVideoButtons', 'hideVideoDescription', 'hideMerch', 'hideComments', 'hideCommentAvatars'];
-
-  // The player, drawn under its two parts.
-  const PLAYER = [8, 30, 196, 106];
 
   function el(tag, cls, attrs = {}) {
     const n = document.createElement(tag);
@@ -123,25 +135,29 @@
     page.style.height = `${H}px`;
     stage.append(page);
 
-    const player = el('div', 'fmap-player');
-    place(player, PLAYER);
-    const progress = el('i', 'fmap-progress');
-    player.append(progress);
-    page.append(player);
 
     const caption = el('p', 'fmap-caption', { 'aria-live': 'polite' });
     const chips = el('div', 'fmap-chips');
     const parts = new Map(); // key → { button, chip }
 
     for (const part of PARTS) {
-      const button = el('button', 'fmap-part', { type: 'button', 'data-key': part.key, 'aria-label': part.label });
-      place(button, part.rect);
-      for (const [x, y, w, h, kind] of part.bits) {
-        const bit = el('i', `fmap-bit ${kind}`.trim());
-        place(bit, [x, y, w, h]);
-        button.append(bit);
+      let button = null;
+      if (part.rect) {
+        button = el('button', 'fmap-part', { type: 'button', 'data-key': part.key, 'aria-label': part.label });
+        place(button, part.rect);
+        for (const [x, y, w, h, kind] of part.bits) {
+          const bit = el('i', `fmap-bit ${kind}`.trim());
+          place(bit, [x, y, w, h]);
+          button.append(bit);
+        }
+        page.append(button);
+        // The progress bar stays when the picture is hidden: the sound plays.
+        if (part.rect === PLAYER) {
+          const progress = el('i', 'fmap-progress');
+          place(progress, [PLAYER[0] + 8, PLAYER[1] + PLAYER[3] - 8, PLAYER[2] - 16, 2]);
+          page.append(progress);
+        }
       }
-      page.append(button);
 
       const chip = el('button', 'fmap-chip', { type: 'button', 'data-key': part.key });
       chip.textContent = part.label;
@@ -178,7 +194,7 @@
     function setHot(key) {
       hot = key;
       for (const [k, { button, chip }] of parts) {
-        button.classList.toggle('hot', k === key);
+        button?.classList.toggle('hot', k === key);
         chip.classList.toggle('hot', k === key);
       }
       describe(key ? parts.get(key).part : null);
@@ -189,13 +205,13 @@
       for (const [key, { part, button, chip }] of parts) {
         const by = hiddenBy(part);
         const hidden = !!settings[key] || !!by;
-        for (const n of [button, chip]) {
+        for (const n of [button, chip].filter(Boolean)) {
           n.setAttribute('aria-pressed', String(hidden));
           n.classList.toggle('implied', !!by);
           if (by) n.setAttribute('aria-disabled', 'true');
           else n.removeAttribute('aria-disabled');
         }
-        button.title = `${part.label}: ${by ? `hidden with ${labelOf(by)}` : hidden ? 'hidden, click to show' : 'click to hide'}`;
+        if (button) button.title = `${part.label}: ${by ? `hidden with ${labelOf(by)}` : hidden ? 'hidden, click to show' : 'click to hide'}`;
       }
       setHot(hot);
       root.dispatchEvent(new CustomEvent('fmap-change', { detail: PARTS.filter((p) => settings[p.key]).length }));
@@ -208,7 +224,7 @@
     }
 
     for (const [key, { button, chip }] of parts) {
-      for (const n of [button, chip]) {
+      for (const n of [button, chip].filter(Boolean)) {
         n.addEventListener('click', () => toggle(key));
         n.addEventListener('pointerenter', () => setHot(key));
         n.addEventListener('pointerleave', () => hot === key && setHot(null));

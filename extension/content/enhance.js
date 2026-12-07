@@ -1313,8 +1313,8 @@
 
   function untag(box) {
     box.removeAttribute('data-jt-tag-clamp');
-    box.querySelector(':scope > .jt-tag-float')?.remove();
-    box.closest(TAG_CARDS)?.querySelector('[data-jt-tag-clamped]')?.removeAttribute('data-jt-tag-clamped');
+    for (const el of box.closest(TAG_CARDS)?.querySelectorAll('[data-jt-tag-clamped]') ?? []) el.removeAttribute('data-jt-tag-clamped');
+    for (const extra of box.querySelectorAll(':scope > .jt-tag-float')) extra.remove();
   }
 
   let adTagsAt = 0;
@@ -1360,7 +1360,14 @@
         box.prepend(float);
         title.setAttribute('data-jt-tag-clamped', '');
       } else if (clamped) {
-        const float = box.querySelector(':scope > .jt-tag-float');
+        // YouTube can redraw the title inside the box, leaving the old copy
+        // beside a new title that shows its own tag ("#ad #ad"). One copy, and
+        // the title shown now hides its tag.
+        const floats = box.querySelectorAll(':scope > .jt-tag-float');
+        for (const extra of [...floats].slice(1)) extra.remove();
+        for (const el of box.querySelectorAll('[data-jt-tag-clamped]')) if (el !== title) el.removeAttribute('data-jt-tag-clamped');
+        if (floats.length && !title.hasAttribute('data-jt-tag-clamped')) title.setAttribute('data-jt-tag-clamped', '');
+        const float = floats[0];
         if (!float) {
           untag(box); // YouTube rebuilt the title, so it's set up again next time.
         } else if (!overflows) {
@@ -1749,6 +1756,29 @@
 
   // Escape in the search box leaves it (and closes its suggestions), so the
   // page's keys work again.
+  // A comment opened from the notifications menu: YouTube's popup blocks the
+  // wheel there, so the comment list is scrolled here instead.
+  const COMMENT_LIST = 'ytd-multi-page-menu-renderer[menu-style="multi-page-menu-style-type-comments"] > #container';
+  function canScroll(el, dy) {
+    if (el.scrollHeight <= el.clientHeight + 1) return false;
+    const oy = getComputedStyle(el).overflowY;
+    if (oy !== 'auto' && oy !== 'scroll') return false;
+    return dy < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+  }
+  function onMenuWheel(e) {
+    if (e.ctrlKey || !e.deltaY || !(e.target instanceof Element)) return;
+    const list = e.target.closest(COMMENT_LIST);
+    if (!list) return;
+    let dy = e.deltaY;
+    if (e.deltaMode === 1) dy *= 16;
+    else if (e.deltaMode === 2) dy *= list.clientHeight;
+    let el = e.target;
+    while (el && el !== list && !canScroll(el, dy)) el = el.parentElement;
+    e.preventDefault();
+    e.stopPropagation();
+    if (el && canScroll(el, dy)) el.scrollTop += dy;
+  }
+
   function onEscape(e) {
     if (e.key !== 'Escape' || e.isComposing) return;
     const input = document.querySelector(SEARCH_INPUT);
@@ -1771,6 +1801,7 @@
       document.addEventListener('pointerover', onPointerOver, { passive: true });
       document.addEventListener('pointerdown', hideTip, true);
       document.addEventListener('wheel', hideTip, { passive: true, capture: true });
+      window.addEventListener('wheel', onMenuWheel, { passive: false, capture: true });
       html.addEventListener('pointerleave', hideTip);
     } else if (!next.enabled && observer) {
       observer.disconnect();
@@ -1783,6 +1814,7 @@
       document.removeEventListener('pointerover', onPointerOver);
       document.removeEventListener('pointerdown', hideTip, true);
       document.removeEventListener('wheel', hideTip, { capture: true });
+      window.removeEventListener('wheel', onMenuWheel, { capture: true });
       html.removeEventListener('pointerleave', hideTip);
       hideTip();
     }
