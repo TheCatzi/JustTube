@@ -96,12 +96,12 @@
           <div class="whats-new-head">
             <div>
               <h2 class="whats-new-title" id="whats-new-title">New in this update</h2>
-              <p class="whats-new-desc">Settings added since version 1.1.3. Click one to go to it.</p>
+              <p class="whats-new-desc">Settings added or changed since version 1.2.0. Click one to go to it.</p>
             </div>
             <button type="button" class="text-button" id="whats-new-done">Got it</button>
           </div>
           <div class="whats-new-groups" id="whats-new-groups"></div>
-          <p class="whats-new-also">Also new: on a video, press T to switch between the centred video and YouTube's two columns, and Loop is in the player's ⚙ menu. Ambient mode starts off; turn it on in the player's ⚙ menu.</p>
+          <p class="whats-new-also">Also new: Font has a System option (San Francisco on Apple devices), Videos per row also sets channel pages, the small player can be resized from its top-left corner, and a channel's "…more" opens a compact About pop-up.</p>
         </section>
 
         <!-- ================= Layout ================= -->
@@ -171,6 +171,17 @@
               <input type="checkbox" class="switch" data-setting="searchHome" data-implied-by="hideSuggested" data-implied-title="On while suggested videos are hidden" />
             </label>
 
+            <div class="field" data-keywords="start page home subscriptions logo open default first page">
+              <div class="row-text">
+                <span class="row-label" id="start-page-label">Start page</span>
+                <span class="row-desc">What youtube.com and the YouTube logo open. Home stays in the sidebar. Subscriptions needs you signed in.</span>
+              </div>
+              <div class="segmented" data-setting="startPage" aria-labelledby="start-page-label">
+                <button data-value="home">Home</button>
+                <button data-value="subscriptions">Subscriptions</button>
+              </div>
+            </div>
+
             <label class="field" data-keywords="channel tab">
               <span class="row-text">
                 <span class="row-label">Channels open on Videos</span>
@@ -227,16 +238,17 @@
               </div>
             </div>
 
-            <div class="field" data-keywords="font typeface inter roboto typography">
+            <div class="field" data-keywords="font typeface inter roboto system san francisco apple segoe typography">
               <div class="preview pv-font" data-reflect="font" aria-hidden="true">
                 <span>Aa</span>
               </div>
               <div class="row-text">
                 <span class="row-label" id="font-label">Font</span>
-                <span class="row-desc">Default is YouTube's default font.</span>
+                <span class="row-desc">Default is YouTube's default font. System uses your device's font (San Francisco on Apple devices, Segoe UI on Windows).</span>
               </div>
               <div class="segmented" data-setting="font" aria-labelledby="font-label">
                 <button data-value="inter">Inter</button>
+                <button data-value="system">System</button>
                 <button data-value="youtube">YouTube's</button>
               </div>
             </div>
@@ -361,6 +373,14 @@
               </select>
             </label>
 
+            <label class="field" data-keywords="autoplay start play automatically paused pause open playlist shorts">
+              <span class="row-text">
+                <span class="row-label">Start videos automatically</span>
+                <span class="row-desc">Off: videos, the next video in a playlist and Shorts open paused until you press play. Ads still play.</span>
+              </span>
+              <input type="checkbox" class="switch" data-setting="autoplay" />
+            </label>
+
             <label class="field" data-keywords="dislikes count ratio return youtube dislike privacy">
               <span class="row-text">
                 <span class="row-label">Show dislikes</span>
@@ -477,15 +497,31 @@
             <label class="field" data-keywords="join members">
               <span class="row-text">
                 <span class="row-label">Hide memberships</span>
-                <span class="row-desc">Membership promos, members-only videos and Join buttons.</span>
+                <span class="row-desc">Hides membership promos and Join buttons, and removes members-only videos from Home, search and channel pages.</span>
               </span>
               <input type="checkbox" class="switch" data-setting="hideMemberships" />
             </label>
 
-            <label class="field" data-keywords="topic chips filters home all music gaming categories">
+            <label class="field" data-keywords="mixes mix radio playlists music">
               <span class="row-text">
-                <span class="row-label">Hide topic filters on Home</span>
-                <span class="row-desc">Hides the row of topic filters (All, Music, Gaming and others) at the top of Home.</span>
+                <span class="row-label">Hide Mixes</span>
+                <span class="row-desc">Hides Mixes (playlists YouTube makes for you) on Home and beside videos. Search results still show them.</span>
+              </span>
+              <input type="checkbox" class="switch" data-setting="hideMixes" />
+            </label>
+
+            <label class="field" data-keywords="search shelves rows watch again previously watched related searches people also search for posts results categories">
+              <span class="row-text">
+                <span class="row-label">Hide search shelves</span>
+                <span class="row-desc">Hides the extra rows in search results (Previously watched, From related searches, People also search for, channel posts), including the videos in them. A searched channel's latest videos still show.</span>
+              </span>
+              <input type="checkbox" class="switch" data-setting="hideSearchShelves" />
+            </label>
+
+            <label class="field" data-keywords="topic chips filters home all music gaming categories related more videos up next panel">
+              <span class="row-text">
+                <span class="row-label">Hide topic filters</span>
+                <span class="row-desc">Hides the row of topic filters at the top of Home (All, Music, Gaming and others) and above More videos (All, From the channel, Related and others).</span>
               </span>
               <input type="checkbox" class="switch" data-setting="hideFeedChips" />
             </label>

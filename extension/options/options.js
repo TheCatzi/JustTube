@@ -164,10 +164,10 @@
   // with a "New" tag on each, until Got it (storage.local whatsNewSeen).
 
   const NEW_SETTINGS = [
-    ['layout', ['dimLevel']],
-    ['appearance', ['corners', 'titleSize', 'font', 'textSize']],
-    ['player', ['speed', 'floatPlayer', 'liveChat', 'openDescription', 'newestComments', 'showDislikes', 'hoverSidebars', 'panelSize']],
-    ['cleanup', ['hideAi', 'hideFeedChips', 'quietSidebar', 'hideKeyHints', 'focusMap']],
+    ['layout', ['startPage']],
+    ['appearance', ['font']],
+    ['player', ['autoplay']],
+    ['cleanup', ['hideMixes', 'hideSearchShelves']],
   ];
   const { WHATS_NEW } = globalThis.JustTube;
   const fieldFor = (key) =>

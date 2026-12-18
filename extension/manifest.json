@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "JustTube - Minimal Interface for YouTube",
   "short_name": "JustTube",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Minimal, distraction-free YouTube: hide Shorts, recommendations and clutter, bring back dislikes, and pick your video quality.",
   "homepage_url": "https://github.com/AxonViper/JustTube",
   "icons": {
@@ -63,6 +63,8 @@
       "js": [
         "content/quality.js",
         "content/speed.js",
+        "content/autoplay.js",
+        "content/shorts-nav.js",
         "content/ads.js",
         "content/poster.js",
         "content/channel-page.js",

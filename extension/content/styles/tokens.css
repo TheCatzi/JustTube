@@ -24,6 +24,10 @@
   /* Subscribed button: grey. */
   --jt-subscribed: #ececec;
   --jt-subscribed-hover: #e0e0e0;
+  /* On a channel header's glow. */
+  --jt-subscribed-glass: rgb(0 0 0 / 0.06);
+  --jt-subscribed-glass-hover: rgb(0 0 0 / 0.1);
+  --jt-subscribed-glass-text: #606060;
   --jt-subscribed-text: #606060;
   --jt-sidebar: #f7f7f8;
   /* Search channel banners fade into this: a bit darker than the page. */
@@ -46,6 +50,9 @@
   --jt-ad: #3fbf5c;
   --jt-subscribed: #272727;
   --jt-subscribed-hover: #333333;
+  --jt-subscribed-glass: rgb(255 255 255 / 0.1);
+  --jt-subscribed-glass-hover: rgb(255 255 255 / 0.16);
+  --jt-subscribed-glass-text: rgb(255 255 255 / 0.8);
   --jt-subscribed-text: #aaaaaa;
   --jt-sidebar: #161618;
   /* Search channel banners fade into this: darker than the page. */

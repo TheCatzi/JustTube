@@ -7,7 +7,8 @@
  * video ends, the box closes the same way.
  *
  * The box can be dragged anywhere in the window (not from the player's
- * controls or buttons). Where it was dropped is kept for later videos.
+ * controls or buttons) and resized from its top-left corner. Its place and
+ * size are kept for later videos.
  */
 (() => {
   'use strict';
@@ -45,12 +46,71 @@
     return rect.bottom < Math.max(top, 0) + rect.height * SHOWING;
   }
 
+  // ---- Wrappers around the player ----
+  // The box only floats above the page if none of the elements around it
+  // makes a layer of its own (YouTube gives the theatre-mode wrapper a
+  // view-transition-name) or holds fixed boxes inside itself (transform,
+  // filter, contain…). Those are found by their computed style, whatever
+  // YouTube names them: layers are lifted above the page, holders let go
+  // (watch.css, data-jt-float-lift / data-jt-float-free).
+
+  function makesLayer(cs) {
+    return (
+      cs.zIndex !== 'auto' ||
+      cs.opacity !== '1' ||
+      cs.isolation === 'isolate' ||
+      cs.mixBlendMode !== 'normal' ||
+      cs.clipPath !== 'none' ||
+      cs.maskImage !== 'none' ||
+      (cs.viewTransitionName && cs.viewTransitionName !== 'none') ||
+      holdsFixed(cs)
+    );
+  }
+
+  function holdsFixed(cs) {
+    return (
+      cs.transform !== 'none' ||
+      cs.translate !== 'none' ||
+      cs.scale !== 'none' ||
+      cs.rotate !== 'none' ||
+      cs.filter !== 'none' ||
+      cs.perspective !== 'none' ||
+      (cs.backdropFilter && cs.backdropFilter !== 'none') ||
+      /paint|layout|strict|content/.test(cs.contain) ||
+      /transform|filter|perspective|contain/.test(cs.willChange) ||
+      (cs.containerType && cs.containerType !== 'normal')
+    );
+  }
+
+  function markWrappers(flexy, box) {
+    clearWrappers();
+    for (let el = box.parentElement; el && el !== flexy; el = el.parentElement) {
+      const cs = getComputedStyle(el);
+      if (holdsFixed(cs)) el.setAttribute('data-jt-float-free', '');
+      if (makesLayer(cs)) el.setAttribute('data-jt-float-lift', cs.position === 'static' ? 'static' : '');
+    }
+  }
+
+  function clearWrappers() {
+    for (const el of document.querySelectorAll('[data-jt-float-lift], [data-jt-float-free]')) {
+      el.removeAttribute('data-jt-float-lift');
+      el.removeAttribute('data-jt-float-free');
+    }
+  }
+
   function setFloat(flexy, want) {
     if (!flexy || flexy.hasAttribute('data-jt-float') === want) return;
+    const box = playerBoxes(flexy)?.box;
+    // Read before floating: the lift and release change these styles.
+    if (want && box) markWrappers(flexy, box);
     flexy.toggleAttribute('data-jt-float', want);
     if (want) {
       addBar(flexy);
+      if (box) addResizeHandle(box);
       applySaved(flexy);
+    } else {
+      clearWrappers();
+      box?.style.removeProperty('translate');
     }
     // The player sizes the video and its controls to its new box.
     requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
@@ -114,43 +174,85 @@
     boxes.box.append(bar);
   }
 
-  // ---- Dragging the box ----
+  // ---- Dragging and resizing the box ----
 
-  /** The saved spot, as the box's distance from the right and bottom edges. */
-  function savedPosition() {
-    try {
-      const pos = JSON.parse(localStorage.getItem(POSITION_KEY));
-      return Number.isFinite(pos?.right) && Number.isFinite(pos?.bottom) ? pos : null;
-    } catch {
-      return null;
-    }
-  }
-
-  /** Puts the box at a spot, kept inside the window and under the top bar. */
-  function place(flexy, box, right, bottom) {
-    const width = box.offsetWidth;
-    const height = box.offsetHeight;
-    const top = Math.max(document.querySelector('#masthead-container')?.getBoundingClientRect().bottom ?? 0, 0) + MARGIN;
-    const maxRight = Math.max(MARGIN, html().clientWidth - width - MARGIN);
-    const maxBottom = Math.max(MARGIN, window.innerHeight - height - top);
-    right = Math.round(Math.min(Math.max(right, MARGIN), maxRight));
-    bottom = Math.round(Math.min(Math.max(bottom, MARGIN), maxBottom));
-    flexy.style.setProperty('--jt-float-right', right + 'px');
-    flexy.style.setProperty('--jt-float-bottom', bottom + 'px');
-    return { right, bottom };
-  }
-
+  const MIN_WIDTH = 240;
   const html = () => document.documentElement;
 
+  /** The saved spot (distance from the right and bottom edges) and width. */
+  function saved() {
+    try {
+      const pos = JSON.parse(localStorage.getItem(POSITION_KEY));
+      if (!pos || typeof pos !== 'object') return {};
+      return {
+        right: Number.isFinite(pos.right) ? pos.right : null,
+        bottom: Number.isFinite(pos.bottom) ? pos.bottom : null,
+        width: Number.isFinite(pos.width) ? pos.width : null,
+      };
+    } catch {
+      return {};
+    }
+  }
+
+  function save(box) {
+    const read = (name) => parseFloat(box.style.getPropertyValue(name));
+    const pos = { right: read('--jt-float-right'), bottom: read('--jt-float-bottom'), width: read('--jt-float-width') };
+    try {
+      localStorage.setItem(POSITION_KEY, JSON.stringify(pos));
+    } catch {}
+  }
+
+  /** The room the box has: the window, under the top bar. */
+  function bounds() {
+    const top = Math.max(document.querySelector('#masthead-container')?.getBoundingClientRect().bottom ?? 0, 0) + MARGIN;
+    return { top, width: html().clientWidth, height: window.innerHeight };
+  }
+
+  function clampWidth(width, room, right = MARGIN, bottom = MARGIN) {
+    const maxWidth = Math.min(room.width - right - MARGIN, (room.height - bottom - room.top) * 16 / 9);
+    return Math.round(Math.max(MIN_WIDTH, Math.min(width, maxWidth)));
+  }
+
+  function clampSpot(right, bottom, width, height, room) {
+    const maxRight = Math.max(MARGIN, room.width - width - MARGIN);
+    const maxBottom = Math.max(MARGIN, room.height - height - room.top);
+    return {
+      right: Math.round(Math.min(Math.max(right, MARGIN), maxRight)),
+      bottom: Math.round(Math.min(Math.max(bottom, MARGIN), maxBottom)),
+    };
+  }
+
+  // Set on the box itself: on the watch page's element they would restyle
+  // the whole page (comments, Up next) on every move.
+  function setSpot(box, right, bottom) {
+    box.style.setProperty('--jt-float-right', right + 'px');
+    box.style.setProperty('--jt-float-bottom', bottom + 'px');
+  }
+
   function applySaved(flexy) {
-    const boxes = playerBoxes(flexy);
-    const pos = savedPosition();
-    if (!boxes || !pos) {
-      flexy.style.removeProperty('--jt-float-right');
-      flexy.style.removeProperty('--jt-float-bottom');
+    const box = playerBoxes(flexy)?.box;
+    if (!box) return;
+    const pos = saved();
+    const room = bounds();
+    if (pos.width) box.style.setProperty('--jt-float-width', clampWidth(pos.width, room) + 'px');
+    else box.style.removeProperty('--jt-float-width');
+    if (pos.right == null || pos.bottom == null) {
+      box.style.removeProperty('--jt-float-right');
+      box.style.removeProperty('--jt-float-bottom');
       return;
     }
-    place(flexy, boxes.box, pos.right, pos.bottom);
+    const spot = clampSpot(pos.right, pos.bottom, box.offsetWidth, box.offsetHeight, room);
+    setSpot(box, spot.right, spot.bottom);
+  }
+
+  function addResizeHandle(box) {
+    if (box.querySelector(':scope > .jt-float-resize')) return;
+    const handle = document.createElement('div');
+    handle.className = 'jt-float-resize';
+    handle.setAttribute('aria-hidden', 'true');
+    handle.dataset.tip = 'Drag to resize';
+    handle.append(kit.svg(['M5 5h6M5 5v6M5 5l14 14M19 19h-6M19 19v-6'], { pathAttrs: { fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } }));
+    box.append(handle);
   }
 
   function onPointerDown(e) {
@@ -159,13 +261,37 @@
     if (!flexy?.hasAttribute('data-jt-float')) return;
     const box = e.target.closest('#player-container');
     if (!box || !flexy.contains(box)) return;
+    const resizing = !!e.target.closest('.jt-float-resize');
     // The player's controls (progress bar, buttons) and ours work as usual.
-    if (e.target.closest('.ytp-chrome-bottom, .ytp-chrome-top, button, a, input, .jt-float-bar, .ytp-popup, .ytp-ce-element, .ytp-ad-module')) return;
+    if (!resizing && e.target.closest('.ytp-chrome-bottom, .ytp-chrome-top, button, a, input, .jt-float-bar, .ytp-popup, .ytp-ce-element, .ytp-ad-module')) return;
     const rect = box.getBoundingClientRect();
+    const room = bounds();
     drag = {
-      flexy, box, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false,
-      right: html().clientWidth - rect.right, bottom: window.innerHeight - rect.bottom,
+      flexy, box, room, resizing, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, frame: 0, dx: 0, dy: 0,
+      right: room.width - rect.right, bottom: room.height - rect.bottom,
+      width: rect.width, height: rect.height,
     };
+    if (resizing) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }
+
+  /** Draws the box where the pointer is, once per frame. */
+  function drawDrag(d = drag) {
+    if (!d) return;
+    d.frame = 0;
+    if (d.resizing) {
+      // The bottom-right corner stays; the handle is at the top left.
+      const grow = Math.max(-d.dx, -d.dy * 16 / 9);
+      const width = clampWidth(d.width + grow, d.room, d.right, d.bottom);
+      d.box.style.setProperty('--jt-float-width', width + 'px');
+      return;
+    }
+    // A translate moves only the box's own layer.
+    const spot = clampSpot(d.right - d.dx, d.bottom - d.dy, d.width, d.height, d.room);
+    d.box.style.translate = `${d.right - spot.right}px ${d.bottom - spot.bottom}px`;
+    d.spot = spot;
   }
 
   function onPointerMove(e) {
@@ -175,24 +301,42 @@
     if (!drag.moved) {
       if (Math.hypot(dx, dy) < 4) return;
       drag.moved = true;
-      drag.flexy.setAttribute('data-jt-float-dragging', '');
+      drag.box.setAttribute(drag.resizing ? 'data-jt-float-resizing' : 'data-jt-float-dragging', '');
       drag.box.setPointerCapture?.(e.pointerId);
     }
     e.preventDefault();
-    place(drag.flexy, drag.box, drag.right - dx, drag.bottom - dy);
+    drag.dx = dx;
+    drag.dy = dy;
+    if (!drag.frame) drag.frame = requestAnimationFrame(() => drawDrag());
+  }
+
+  // While dragging, the player doesn't also react to the pointer moving
+  // (showing its controls, hover previews on the progress bar).
+  function onMouseMove(e) {
+    if (drag?.moved) e.stopImmediatePropagation();
   }
 
   function onPointerUp(e) {
     if (!drag || e.pointerId !== drag.id) return;
-    const { flexy, moved } = drag;
+    const d = drag;
     drag = null;
-    if (!moved) return;
-    flexy.removeAttribute('data-jt-float-dragging');
-    const right = parseFloat(flexy.style.getPropertyValue('--jt-float-right'));
-    const bottom = parseFloat(flexy.style.getPropertyValue('--jt-float-bottom'));
-    try {
-      localStorage.setItem(POSITION_KEY, JSON.stringify({ right, bottom }));
-    } catch {}
+    cancelAnimationFrame(d.frame);
+    if (!d.moved) return;
+    drawDrag(d);
+    if (!d.resizing && d.spot) {
+      setSpot(d.box, d.spot.right, d.spot.bottom);
+      d.box.style.translate = '';
+    }
+    if (d.resizing) {
+      // Keeps the box inside the window at its new size.
+      const spot = clampSpot(d.right, d.bottom, d.box.offsetWidth, d.box.offsetHeight, d.room);
+      setSpot(d.box, spot.right, spot.bottom);
+      // The player fits the video and its controls to the new size.
+      requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+    }
+    d.box.removeAttribute('data-jt-float-dragging');
+    d.box.removeAttribute('data-jt-float-resizing');
+    save(d.box);
     // Letting go doesn't also pause or play the video.
     const swallow = (c) => {
       c.preventDefault();
@@ -216,11 +360,12 @@
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('pointermove', onPointerMove, true);
     document.addEventListener('pointerup', onPointerUp, true);
+    window.addEventListener('mousemove', onMouseMove, true);
     document.addEventListener('pointercancel', onPointerUp, true);
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', () => {
       const flexy = watchFlexy();
-      if (flexy?.hasAttribute('data-jt-float')) applySaved(flexy);
+      if (!drag && flexy?.hasAttribute('data-jt-float')) applySaved(flexy);
       schedule();
     }, { passive: true });
     document.addEventListener('fullscreenchange', schedule);

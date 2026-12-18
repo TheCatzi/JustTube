@@ -70,6 +70,8 @@
     quality: 'data-jt-quality',
     // Read by speed.js.
     speed: 'data-jt-speed',
+    // Read by autoplay.js.
+    autoplay: 'data-jt-autoplay',
     adSkip: 'data-jt-ad-skip', // Also read by ads.js.
     shorts: 'data-jt-shorts',
     quietSidebar: 'data-jt-quiet-sidebar',
@@ -153,25 +155,69 @@
 
   // ---- Shorts → normal player ----
 
-  /**
-   * Where a Shorts link should go instead: the normal player, or Home for the
-   * Shorts feed.
+  /*
+   * A Short opens in the normal player through YouTube's own page change
+   * (shorts-nav.js), never by loading /watch?v=… as a new page: YouTube's
+   * server sends that back to /shorts/, which would loop.
    */
-  function shortsToWatch(url) {
+
+  /** The Short's id for a /shorts/<id> address, '' for the Shorts feed. */
+  function shortsId(url) {
     const m = url.pathname.match(/^\/shorts(?:\/([\w-]*))?\/?$/);
-    if (!m) return null;
-    return m[1] ? `/watch?v=${m[1]}` : '/';
+    return m ? m[1] || '' : null;
   }
 
   function shortsRedirectOn() {
     return settings.enabled && settings.shorts !== 'youtube';
   }
 
-  function redirectIfShorts() {
-    if (!shortsRedirectOn()) return;
-    const target = shortsToWatch(location);
-    if (target) location.replace(target);
+  const SHORTS_LEAVING = 'data-jt-shorts-leaving';
+  // Shorts sent to the normal player: id → time. One that comes back to
+  // /shorts/ within a few seconds stays in the Shorts player.
+  const sent = new Map();
+  let poppedAt = -Infinity;
+
+  function openInPlayer(id) {
+    sent.set(id, performance.now());
+    window.postMessage({ justtube: 'open-watch', id }, location.origin);
   }
+
+  function markLeaving(on) {
+    if (on) root.setAttribute(SHORTS_LEAVING, '');
+    else root.removeAttribute(SHORTS_LEAVING);
+  }
+
+  /** On a Shorts page: opens it in the normal player instead. */
+  function redirectIfShorts() {
+    const id = shortsId(location);
+    if (id === null || !shortsRedirectOn()) {
+      markLeaving(false);
+      return;
+    }
+    if (id === '') {
+      location.replace('/');
+      return;
+    }
+    // Back from the video to the Short it came from: one more step back.
+    if (sent.has(id) && performance.now() - poppedAt < 1500) {
+      history.back();
+      return;
+    }
+    const last = sent.get(id);
+    if (last !== undefined && performance.now() - last < 8000) {
+      // YouTube sent it back to the Shorts player: it stays there.
+      markLeaving(false);
+      return;
+    }
+    markLeaving(true);
+    openInPlayer(id);
+    // If the page change never happens, the Shorts player shows again.
+    setTimeout(() => markLeaving(false), 5000);
+  }
+
+  // The Shorts player is hidden while a Short opened as a page moves to the
+  // normal player.
+  if (shortsRedirectOn() && shortsId(location)) markLeaving(true);
 
   // Catches clicks on Shorts links before YouTube opens the Shorts player.
   document.addEventListener(
@@ -181,19 +227,65 @@
       const link = e.target instanceof Element ? e.target.closest('a[href*="/shorts/"]') : null;
       if (!link) return;
       const url = new URL(link.href, location.href);
-      const target = url.hostname === location.hostname ? shortsToWatch(url) : null;
-      if (!target) return;
+      const id = url.hostname === location.hostname ? shortsId(url) : null;
+      if (id === null) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      location.assign(target);
+      if (id) openInPlayer(id);
+      else location.assign('/');
     },
     true,
   );
 
-  // Catches every other way into Shorts (back button, links inside YouTube).
-  document.addEventListener('yt-navigate-start', redirectIfShorts);
+  // Catches every other way into Shorts (opened as a page, Back, links
+  // inside YouTube). YouTube's page change ends with yt-navigate-finish, also
+  // on the first page.
   document.addEventListener('yt-navigate-finish', redirectIfShorts);
-  window.addEventListener('popstate', redirectIfShorts);
+  window.addEventListener('popstate', () => {
+    poppedAt = performance.now();
+  });
+
+  // ---- Start page: Subscriptions ----
+
+  const SUBSCRIPTIONS = '/feed/subscriptions';
+
+  function startsOnSubscriptions() {
+    // Signed out, Subscriptions only asks you to sign in.
+    return settings.enabled && settings.startPage === 'subscriptions' && /(?:^|; )(?:__Secure-3PAPISID|SAPISID)=/.test(document.cookie);
+  }
+
+  // Only the page the tab opened on, so Back can still return to Home.
+  let openedOnHome = location.pathname === '/' && !location.search;
+
+  function redirectStartPage() {
+    if (!openedOnHome) return;
+    if (location.pathname !== '/') {
+      openedOnHome = false;
+      return;
+    }
+    if (!startsOnSubscriptions()) return;
+    openedOnHome = false;
+    location.replace(SUBSCRIPTIONS);
+  }
+
+  // The YouTube logo opens Subscriptions, through the sidebar's own link when
+  // there is one (no reload).
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!startsOnSubscriptions() || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const logo = e.target instanceof Element ? e.target.closest('ytd-topbar-logo-renderer a, ytd-topbar-logo-renderer #logo') : null;
+      if (!logo) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const link = document.querySelector(
+        `ytd-guide-entry-renderer a#endpoint[href="${SUBSCRIPTIONS}"], ytd-mini-guide-entry-renderer a[href="${SUBSCRIPTIONS}"]`,
+      );
+      if (link && location.pathname !== SUBSCRIPTIONS) link.click();
+      else location.assign(SUBSCRIPTIONS);
+    },
+    true,
+  );
 
   // ---- No video previews on hover ----
 
@@ -249,13 +341,13 @@
 
   // 1. Applies saved or default settings straight away.
   apply(settings);
-  redirectIfShorts();
+  redirectStartPage();
 
   // 2. Then the real synced settings.
   load().then((s) => {
     apply(s);
     writeCache(s);
-    redirectIfShorts();
+    redirectStartPage();
   });
 
   // 3. Updates live from the popup and options page.

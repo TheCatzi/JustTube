@@ -91,6 +91,22 @@
   display: none !important;
 }
 
+/* Without the photos, a comment's buttons move into the photo's column,
+   where YouTube's thread line has a clickable strip that opens the replies.
+   The strip and the lines (which point at the photos) go, and the buttons are
+   kept on top of anything else in the comment. Replies keep their indent. */
+:root[data-jt="on"][data-jt-hide-comment-avatars="on"] ytd-comments .thread-hitbox,
+:root[data-jt="on"][data-jt-hide-comment-avatars="on"] ytd-comments .ytSubThreadConnection,
+:root[data-jt="on"][data-jt-hide-comment-avatars="on"] ytd-comments .ytSubThreadContinuation,
+:root[data-jt="on"][data-jt-hide-comment-avatars="on"] ytd-comments .ytSubThreadShadow {
+  display: none !important;
+}
+
+:root[data-jt="on"][data-jt-hide-comment-avatars="on"] ytd-comments ytd-comment-engagement-bar {
+  position: relative;
+  z-index: 1;
+}
+
 /* ---------- Merch, tickets and offers ---------- */
 :root[data-jt="on"][data-jt-hide-merch="on"] ytd-merch-shelf-renderer:not(.jt-w),
 :root[data-jt="on"][data-jt-hide-merch="on"] ytd-ticket-shelf-renderer:not(.jt-w),

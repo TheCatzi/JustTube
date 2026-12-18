@@ -9,17 +9,34 @@
  *   page.
  * - Ambient mode starts off. YouTube's Ambient mode switch in the player's ⚙
  *   menu still turns it on, and YouTube remembers that choice.
- * With JustTube off, YouTube's own values come back.
+ * - With "Hide YouTube's AI features", the search box is YouTube's plain one
+ *   (no "Ask YouTube" button, "Search" as its placeholder). layout.css also
+ *   hides anything extra in the box in case YouTube ignores these flags.
+ * With JustTube off (or the setting off), YouTube's own values come back.
  */
 (() => {
   'use strict';
 
   const root = document.documentElement;
   const GUIDE = 'kevlar_persistent_guide_width_threshold';
-  const OURS = {
-    [GUIDE]: 791,
-    web_watch_cinematics_disabled_by_default: true,
-  };
+  const always = () => true;
+  const hideAi = () => root.getAttribute('data-jt-hide-ai') === 'on';
+  // [flag, value while JustTube is on, when it applies]
+  const OURS = [
+    [GUIDE, 791, always],
+    ['web_watch_cinematics_disabled_by_default', true, always],
+    ['ablate_ai_searchbox_appearance', true, hideAi],
+    ['enable_ai_searchbox_ux', false, hideAi],
+    ['enable_ai_searchbox_client_changes', false, hideAi],
+    ['desktop_enable_unified_search_panel', false, hideAi],
+    ['enable_ai_mode_searchbox_entrypoint', false, hideAi],
+    ['enable_ai_search_multimodal_entrypoint', false, hideAi],
+    ['enable_ask_youtube_button_all_searchbox_states', false, hideAi],
+    ['enable_ask_youtube_button_on_srp', false, hideAi],
+    ['enable_ask_youtube_button_on_unfocused_watch', false, hideAi],
+    ['enable_ai_suggest_web', false, hideAi],
+    ['enable_ai_suggest_chip_ui', false, hideAi],
+  ];
   const original = {};
 
   function flags() {
@@ -35,9 +52,9 @@
     if (!f) return;
     const on = root.getAttribute('data-jt') === 'on';
     let guideChanged = false;
-    for (const [key, value] of Object.entries(OURS)) {
-      if (!(key in original) && f[key] !== value) original[key] = f[key];
-      const want = on ? value : original[key];
+    for (const [key, value, applies] of OURS) {
+      if (!(key in original)) original[key] = f[key];
+      const want = on && applies() ? value : original[key];
       if (f[key] === want) continue;
       if (want === undefined) delete f[key];
       else f[key] = want;
@@ -63,6 +80,7 @@
     apply();
   }, { once: true });
 
-  // JustTube turned on or off.
-  new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ['data-jt'] });
+  // JustTube or one of its settings turned on or off. The search box picks
+  // the change up when YouTube next builds it (a reload).
+  new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ['data-jt', 'data-jt-hide-ai'] });
 })();

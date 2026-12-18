@@ -34,6 +34,10 @@
   const PINNED = 'tp-yt-app-header, ytd-playlist-header-renderer, ytd-playlist-sidebar-renderer, ytd-settings-sidebar-renderer';
 
   const blockItems = new WeakSet(); // See pinnedBlocks.
+  const scaledBlocks = new WeakSet(); // Blocks that also change size (the banner).
+  // The channel banner: a picture whose height follows its width, so it can
+  // scale while it glides.
+  const BANNER = '#page-header-banner-sizer';
   let pinnedHeaders = [];
 
   const pageManager = () => document.querySelector('ytd-app ytd-page-manager');
@@ -93,10 +97,17 @@
       const sx = a.width / b.width;
       const sy = a.height / b.height;
       if (blockItems.has(item)) {
-        // Moved but not resized. Uses `translate`, since YouTube's header sets
-        // its own `transform`.
-        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
-        item.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], { id: FLIP, duration, easing });
+        // Uses `translate` and `scale`, since YouTube's header sets its own
+        // `transform`. Only the banner scales; text would stretch.
+        const scale = scaledBlocks.has(item) && (Math.abs(sx - 1) >= 0.01 || Math.abs(sy - 1) >= 0.01);
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && !scale) continue;
+        const start = { translate: `${dx}px ${dy}px` };
+        const end = { translate: '0px 0px' };
+        if (scale) {
+          Object.assign(start, { scale: `${sx} ${sy}`, transformOrigin: '0 0' });
+          Object.assign(end, { scale: '1 1', transformOrigin: '0 0' });
+        }
+        item.animate([start, end], { id: FLIP, duration, easing });
         continue;
       }
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) continue;
@@ -174,8 +185,12 @@
     const atClick = new Map(from.flatMap((rects) => [...rects]));
     tracking = {
       until: performance.now() + TRACK_MS,
-      items: new Map(items.map((item) => [item, { layout: kit.pageBox(item), drawn: tracking?.items.get(item)?.drawn ?? atClick.get(item) ?? null }])),
+      items: new Map(items.map((item) => {
+        const header = pinnedHeaders.find((h) => h.contains(item)) ?? null;
+        return [item, { header, layout: layoutBox(item, header), drawn: tracking?.items.get(item)?.drawn ?? atClick.get(item) ?? null }];
+      })),
       pageDrawn: tracking?.pageDrawn,
+      scrollY,
       easing: t.easing,
     };
     if (startWatching) {
@@ -207,13 +222,34 @@
     pinnedHeaders = pinned;
     if (!pinned.length) return [];
     // The header's contents. It's as wide as the page with its contents
-    // centred, so they move by a different amount.
-    const inside = pinned.flatMap((p) => [...p.querySelectorAll('#page-header-banner-sizer, yt-page-header-renderer, tp-yt-paper-tabs#tabs, yt-tab-group-shape')]);
+    // centred, so they move by a different amount. The line under the tabs
+    // spans the header, so it glides on its own.
+    const inside = pinned.flatMap((p) => [...p.querySelectorAll(`${BANNER}, yt-page-header-renderer, tp-yt-paper-tabs#tabs, yt-tab-group-shape, #tabs-divider`)]);
     const others = [...browse.querySelectorAll('ytd-rich-grid-renderer > #header, ytd-feed-filter-chip-bar-renderer, chip-bar-view-model')].filter((el) => !pinned.some((p) => p.contains(el)));
     const all = [...inside, ...others].filter((el) => el.getClientRects().length);
     const out = all.filter((el) => !all.some((o) => o !== el && o.contains(el)));
-    for (const el of out) blockItems.add(el);
+    for (const el of out) {
+      blockItems.add(el);
+      if (el.matches(BANNER)) scaledBlocks.add(el);
+    }
     return out;
+  }
+
+  /**
+   * Where an element is laid out, including the transform YouTube moves a
+   * pinned header with (it shifts the header when its height changes while
+   * scrolled).
+   */
+  function layoutBox(item, header, shifts) {
+    const box = kit.pageBox(item);
+    if (!header) return box;
+    let shift = shifts?.get(header);
+    if (!shift) {
+      const m = new DOMMatrixReadOnly(getComputedStyle(header).transform);
+      shift = { x: m.m41, y: m.m42 };
+      shifts?.set(header, shift);
+    }
+    return { ...box, x: box.x + shift.x, y: box.y + shift.y };
   }
 
   const moved = (a, b) => Math.abs(a.x - b.x) > 1 || Math.abs(a.y - b.y) > 1 || Math.abs(a.w - b.w) > 1 || Math.abs(a.h - b.h) > 1;
@@ -236,13 +272,18 @@
   function checkMoves() {
     if (!tracking) return;
     const changed = new Map();
+    const shifts = new Map();
+    // YouTube also moves a pinned header when the page scrolls; that follows
+    // the scroll at once.
+    const scrolled = scrollY !== tracking.scrollY;
+    tracking.scrollY = scrollY;
     for (const [item, state] of tracking.items) {
       if (!item.isConnected) {
         tracking.items.delete(item);
         continue;
       }
-      const layout = kit.pageBox(item);
-      if (state.drawn && moved(layout, state.layout)) changed.set(item, state.drawn);
+      const layout = layoutBox(item, state.header, shifts);
+      if (state.drawn && moved(layout, state.layout) && !(scrolled && state.header)) changed.set(item, state.drawn);
       state.layout = layout;
     }
     if (changed.size) flip(changed, 0, { duration: 300, easing: tracking.easing });

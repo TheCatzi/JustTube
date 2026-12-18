@@ -788,6 +788,10 @@ label.field:hover {
   font-family: Roboto, Arial, sans-serif;
 }
 
+.pv-font[data-value="system"] span {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
 /* Text size: "Aa" and two lines, scaled. */
 .pv-text {
   --scale: 1;

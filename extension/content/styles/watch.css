@@ -10,7 +10,7 @@
  * - In the player bar, Autoplay, Theatre mode, Miniplayer and Play on TV are in
  *   the ⚙ menu (watch.js). Play, Next, volume, time, CC, ⚙ and full screen
  *   stay.
- * - No chips above Up next, and no watermark, "Includes paid promotion" label
+ * - No chips above Up next (with Hide topic filters), and no watermark, "Includes paid promotion" label
  *   or product tags over the video.
  */
 
@@ -187,9 +187,9 @@
 }
 
 /* More videos size (data-jt-panel-size): the thumbnails and titles of Up
-   next, in the More videos panel or beside the video, are smaller or
-   bigger; the panel gets narrower or wider to match. Medium is YouTube's
-   own size. YouTube sets the thumbnail's width inline. */
+   next, in the More videos panel or beside the video. Large is YouTube's
+   own size in a wider panel; Medium and Small set smaller thumbnails, and
+   Small a narrower panel. YouTube sets the thumbnail's width inline. */
 :root[data-jt="on"][data-jt-panel-size="small"] ytd-watch-flexy {
   --jt-panel-thumb: 128px;
   --jt-panel-title: 1.3rem;
@@ -198,11 +198,14 @@
   --jt-panel-extra: -48px;
 }
 
+:root[data-jt="on"][data-jt-panel-size="medium"] ytd-watch-flexy {
+  --jt-panel-thumb: 168px;
+  --jt-panel-title: 1.4rem;
+  --jt-panel-title-line: 2rem;
+  --jt-panel-meta: 1.2rem;
+}
+
 :root[data-jt="on"][data-jt-panel-size="large"] ytd-watch-flexy {
-  --jt-panel-thumb: 224px;
-  --jt-panel-title: 1.6rem;
-  --jt-panel-title-line: 2.2rem;
-  --jt-panel-meta: 1.3rem;
   --jt-panel-extra: 96px;
 }
 
@@ -210,7 +213,7 @@
   width: min(calc(var(--ytd-watch-flexy-sidebar-width, 402px) + 32px + var(--jt-panel-extra)), 90vw) !important;
 }
 
-:root[data-jt="on"]:is([data-jt-panel-size="small"], [data-jt-panel-size="large"]) ytd-watch-flexy {
+:root[data-jt="on"]:is([data-jt-panel-size="small"], [data-jt-panel-size="medium"]) ytd-watch-flexy {
   & #related .ytLockupViewModelHorizontal .ytLockupViewModelContentImage,
 & #related .yt-lockup-view-model--horizontal .yt-lockup-view-model__content-image {
     width: var(--jt-panel-thumb) !important;
@@ -375,7 +378,7 @@
   z-index: 2021 !important;
 }
 
-:root[data-jt="on"][data-jt-simple-watch="on"]:not([data-jt-rail]) ytd-app[is-watch-page] tp-yt-app-drawer#guide:not([persistent]) #header {
+:root[data-jt="on"][data-jt-simple-watch="on"]:not([data-jt-rail]) ytd-app[is-watch-page] tp-yt-app-drawer#guide:not([persistent]) #guide-content > #header {
   display: none !important;
 }
 
@@ -403,8 +406,8 @@
   animation: none;
 }
 
-/* Chips above Up next. */
-:root[data-jt="on"][data-jt-simple-watch="on"] ytd-watch-flexy yt-related-chip-cloud-renderer {
+/* Chips above Up next, with Hide topic filters (same setting as Home's). */
+:root[data-jt="on"][data-jt-simple-watch="on"][data-jt-hide-feed-chips="on"] ytd-watch-flexy yt-related-chip-cloud-renderer {
   display: none !important;
 }
 
@@ -1042,7 +1045,7 @@
   left: auto !important;
   right: var(--jt-float-right, calc(var(--jt-upnext-zone, 24px) + 16px)) !important;
   bottom: var(--jt-float-bottom, 24px) !important;
-  width: min(400px, 40vw) !important;
+  width: var(--jt-float-width, min(400px, 40vw)) !important;
   height: auto !important;
   aspect-ratio: 16 / 9;
   overflow: hidden;
@@ -1061,14 +1064,94 @@
 }
 
 /* Dragging (float.js): it follows the pointer. */
-:root[data-jt="on"] ytd-watch-flexy[data-jt-float]:not([data-jt-float-dragging]) #player-container #movie_player {
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] #player-container:not([data-jt-float-dragging]) #movie_player {
   cursor: grab;
 }
 
-:root[data-jt="on"] ytd-watch-flexy[data-jt-float-dragging] #player-container,
-:root[data-jt="on"] ytd-watch-flexy[data-jt-float-dragging] #player-container * {
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] #player-container[data-jt-float-dragging] {
+  will-change: translate;
+}
+
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] #player-container[data-jt-float-dragging],
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] #player-container[data-jt-float-dragging] * {
   cursor: grabbing !important;
   user-select: none !important;
+}
+
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] #player-container[data-jt-float-resizing],
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] #player-container[data-jt-float-resizing] * {
+  cursor: nwse-resize !important;
+  user-select: none !important;
+}
+
+/* While resizing, the picture fills the box; the player fits its controls
+   when you let go. */
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] #player-container[data-jt-float-resizing] video.html5-main-video {
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain;
+}
+
+/* Resize handle at the top left, when you point at the box. Matches the ↑
+   and ✕ buttons. */
+:root[data-jt="on"] .jt-float-resize {
+  display: none;
+}
+
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] .jt-float-resize {
+  position: absolute;
+  z-index: 100;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  cursor: nwse-resize;
+  opacity: 0;
+  transition: opacity 150ms ease, background-color 120ms ease;
+}
+
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] .jt-float-resize:hover {
+  background: rgb(0 0 0 / 0.85);
+}
+
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] .jt-float-resize svg {
+  width: 16px;
+  height: 16px;
+}
+
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] #player-container:hover .jt-float-resize,
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] #player-container[data-jt-float-resizing] .jt-float-resize {
+  opacity: 1;
+}
+
+/* JustTube's tooltip, under the handle. */
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] .jt-float-resize::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  padding: 4px 8px;
+  border-radius: var(--jt-r-xs);
+  background: rgb(28 28 28 / 0.9);
+  color: #fff;
+  font: 500 1.2rem/1.6rem "Roboto", "Arial", sans-serif;
+  font-family: inherit;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] #player-container:not([data-jt-float-resizing]) .jt-float-resize:hover::after {
+  opacity: 1;
+  transition-delay: 300ms;
 }
 
 @keyframes jt-float-in {
@@ -1151,6 +1234,31 @@
   :root[data-jt="on"] ytd-watch-flexy[data-jt-float] #player-container {
     animation: none;
   }
+}
+
+/* Wrappers around the floating player (float.js): one that makes its own
+   layer is lifted to the small player's level; one that would hold the
+   fixed box inside itself lets go. */
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] [data-jt-float-lift] {
+  z-index: 999 !important;
+}
+
+/* z-index needs a position; static wrappers get one that doesn't move them. */
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] [data-jt-float-lift="static"] {
+  position: relative !important;
+}
+
+:root[data-jt="on"] ytd-watch-flexy[data-jt-float] [data-jt-float-free] {
+  transform: none !important;
+  translate: none !important;
+  scale: none !important;
+  rotate: none !important;
+  filter: none !important;
+  perspective: none !important;
+  backdrop-filter: none !important;
+  contain: none !important;
+  will-change: auto !important;
+  container-type: normal !important;
 }
 
 /* ---------- Show chat tab ---------- */

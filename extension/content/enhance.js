@@ -630,11 +630,19 @@
       [...section.querySelectorAll(CHANNEL_LINK)].filter(isChannelEntry).length >= 2;
     if (lastChannelsSection && valid(lastChannelsSection)) return lastChannelsSection;
     lastChannelsSection = null;
-    for (const section of document.querySelectorAll('ytd-guide-renderer ytd-guide-section-renderer')) {
+    // A section of its own, or (newer sidebar) a folding group inside the
+    // first section, headed "Subscriptions".
+    for (const section of document.querySelectorAll(
+      'ytd-guide-renderer ytd-guide-section-renderer, ytd-guide-renderer ytd-guide-collapsible-section-entry-renderer',
+    )) {
       if (valid(section)) return (lastChannelsSection = section);
     }
     return null;
   }
+
+  /** The list that holds a section's or folding group's entries. */
+  const entryList = (section) =>
+    section.querySelector(':scope > #items, :scope > #section-items-wrapper > #section-items');
 
   /**
    * The heading above the channel list ("Subscriptions ›"). YouTube builds it
@@ -764,6 +772,21 @@
     return a;
   }
 
+  // YouTube's chevron for "Show more".
+  const YT_EXPAND_ICON = 'm18 9.28-6.35 6.35-6.37-6.35.72-.71 5.64 5.65 5.65-5.65z';
+
+  /** "Show more" under the newer sidebar's channels: opens the channel list. */
+  function makeChannelsMore() {
+    const a = document.createElement('a');
+    a.className = 'jt-guide-entry jt-channels-more';
+    a.href = '/feed/channels';
+    a.setAttribute('aria-label', 'All channels');
+    const label = document.createElement('span');
+    label.textContent = 'Show more';
+    a.append(kit.svg([YT_EXPAND_ICON], { className: 'jt-yt-icon' }), label);
+    return a;
+  }
+
   function restoreHeader(header) {
     const label = header.querySelector('[data-jt-original-title]') ?? (header.dataset.jtOriginalTitle !== undefined ? header : null);
     if (label) {
@@ -778,12 +801,95 @@
     header.removeAttribute('data-jt-channels-header');
   }
 
+  // ---- Quiet sidebar: YouTube's other apps, Explore, Premium ----
+  // Found by where each link goes, not by how YouTube groups them (it has
+  // moved them between sections and into "More" folds). Each such link is
+  // marked, then the largest group around it that holds none of your own
+  // links (Home, Subscriptions, You, channels, playlists), so a heading or
+  // fold with nothing left goes too. declutter.css hides data-jt-guide-extra.
+  const GUIDE_EXTRA_HREF =
+    /^(?:\/gaming|\/feed\/(?:storefront|trending|news_destination|explore)|\/podcasts|\/premium|\/labs|\/reporthistory|https:\/\/(?:music\.youtube\.com|www\.youtubekids\.com|tv\.youtube\.com))(?:[/?#]|$)/;
+  const GUIDE_OWN_LINK = [
+    'a[href="/"]',
+    'a[href="/feed/subscriptions"]',
+    'a[href="/feed/channels"]',
+    'a[href="/feed/you"]',
+    'a[href="/feed/library"]',
+    'a[href="/feed/history"]',
+    'a[href="/feed/playlists"]',
+    'a[href^="/feed/downloads"]',
+    'a[href^="/feed/clips"]',
+    'a[href^="/feed/courses"]',
+    'a[href^="/@"]',
+    'a[href^="/playlist?"]',
+    'a[href^="https://studio.youtube.com"]',
+  ].join(', ');
+
+  const isGuideExtra = (link) => GUIDE_EXTRA_HREF.test(link.getAttribute('href') ?? '');
+
+  function syncGuideExtras() {
+    const root = document.querySelector('ytd-guide-renderer #sections');
+    const marked = new Set();
+    if (root && settings.enabled && settings.quietSidebar) {
+      for (const link of root.querySelectorAll('a[href]')) {
+        if (!isGuideExtra(link)) continue;
+        // Up to the largest wrapper with none of your own links.
+        let group = link;
+        while (group.parentElement && group.parentElement !== root && !group.parentElement.querySelector(GUIDE_OWN_LINK)) {
+          group = group.parentElement;
+        }
+        marked.add(group);
+      }
+    }
+    for (const el of document.querySelectorAll('[data-jt-guide-extra]')) {
+      if (!marked.has(el)) el.removeAttribute('data-jt-guide-extra');
+    }
+    for (const el of marked) kit.setFlag(el, 'data-jt-guide-extra', true);
+  }
+
+  // The newer sidebar puts the You links in a folding group ("You ›") in the
+  // first section. It's marked so the CSS can treat it like the old You
+  // section: no heading, always open, after the channels (or in the profile
+  // menu).
+  // Opens a folding group whose heading JustTube hides (YouTube remembers a
+  // folded group). Once per group, so it can't fight YouTube.
+  const openedGroups = new WeakSet();
+
+  function keepGroupOpen(group) {
+    if (!group.hasAttribute('is-collapsible') || group.hasAttribute('is-expanded') || openedGroups.has(group)) return;
+    openedGroups.add(group);
+    group.querySelector(':scope > #header #expander-collapser-button')?.click();
+  }
+
+  function syncYouGroup() {
+    const group = settings.enabled
+      ? [...document.querySelectorAll('ytd-guide-renderer ytd-guide-collapsible-section-entry-renderer')].find(
+          (el) => el.querySelector('a[href="/feed/you"], a[href="/feed/history"]'),
+        )
+      : null;
+    for (const el of document.querySelectorAll('[data-jt-you-group]')) {
+      if (el !== group) el.removeAttribute('data-jt-you-group');
+    }
+    if (group) {
+      kit.setFlag(group, 'data-jt-you-group', true);
+      if (settings.youLinks !== 'menu') keepGroupOpen(group);
+    }
+  }
+
   function syncGuide() {
+    syncGuideExtras();
+    syncYouGroup();
     const on = settings.enabled && settings.subscriptionsButton;
     const section = on ? channelsSection() : null;
     const first = document.querySelector('ytd-guide-renderer ytd-guide-section-renderer #items');
     let ours = document.querySelector('.jt-subs-entry');
-    const nativeSubs = first?.querySelector('ytd-guide-entry-renderer a#endpoint[href="/feed/subscriptions"]');
+    // Only a top-level entry counts: the newer sidebar's "Subscriptions" is the
+    // channel group's heading, which is replaced by "Channels".
+    const nativeSubs =
+      first &&
+      [...first.querySelectorAll('ytd-guide-entry-renderer a#endpoint[href="/feed/subscriptions"]')].find(
+        (a) => !a.closest('ytd-guide-collapsible-section-entry-renderer'),
+      );
 
     if (!on || !section || !first || nativeSubs) {
       ours?.remove();
@@ -801,11 +907,17 @@
       if (el !== section) el.removeAttribute('data-jt-channels-section');
     }
     let rail = document.querySelector('.jt-channels-rail-entry');
+    const list = section && entryList(section);
+    for (const el of document.querySelectorAll('[data-jt-channels-list]')) {
+      if (el !== list) el.removeAttribute('data-jt-channels-list');
+    }
+    if (list) kit.setFlag(list, 'data-jt-channels-list', true);
     if (!section) {
       rail?.remove();
     } else {
       section.setAttribute('data-jt-channels-section', '');
-      const items = section.querySelector('#items');
+      keepGroupOpen(section);
+      const items = list;
       if (items) {
         rail ??= makeChannelsRailEntry();
         // Order: heading, then rail icon. Only moved when out of place.
@@ -813,6 +925,19 @@
         const wanted = heading ? heading.nextElementSibling : items.firstElementChild;
         if (wanted !== rail) heading ? heading.after(rail) : items.prepend(rail);
       }
+    }
+
+    // The newer sidebar's channel group has no "Show more" of YouTube's.
+    let more = document.querySelector('.jt-channels-more');
+    const wantMore =
+      list &&
+      section.matches('ytd-guide-collapsible-section-entry-renderer') &&
+      !list.querySelector('ytd-guide-collapsible-entry-renderer');
+    if (!wantMore) {
+      more?.remove();
+    } else {
+      more ??= makeChannelsMore();
+      if (list.lastElementChild !== more) list.append(more);
     }
 
     // Hides YouTube's heading ("Subscriptions ›") and shows our own "Channels
@@ -826,7 +951,7 @@
     if (!section) {
       heading?.remove();
     } else {
-      const items = section.querySelector('#items');
+      const items = list;
       if (items) {
         if (!heading) {
           heading = makeChannelsHeading();
@@ -883,8 +1008,37 @@
   // button, but all of them are already loaded. With the search grid on, the
   // button is hidden (layout.css) and clicked here once, so the whole shelf
   // shows.
+  // Every shelf in search ("Previously watched", "From related searches", …)
+  // is marked data-jt-extra-shelf, which "Hide search shelves" hides, except
+  // a searched channel's latest videos: all its videos are from one channel
+  // that is a result itself, or that it comes right after.
+  function isChannelLatest(shelf, resultChannels) {
+    const owners = new Set();
+    for (const a of shelf.querySelectorAll('a[href]')) {
+      const path = kit.channelPath(a.getAttribute('href'));
+      if (path) owners.add(path);
+    }
+    if (owners.size !== 1) return false;
+    const [owner] = owners;
+    if (resultChannels.has(owner)) return true;
+    let before = shelf.previousElementSibling;
+    while (before && (before.localName === 'ytd-ad-slot-renderer' || !before.getClientRects().length)) before = before.previousElementSibling;
+    return !!before?.matches(CHANNEL_RESULT);
+  }
+
   function syncSearchShelves() {
-    if (!settings.searchGrid || location.pathname !== '/results') return;
+    if (location.pathname !== '/results') return;
+    const resultChannels = new Set();
+    for (const result of document.querySelectorAll(`ytd-search ${CHANNEL_RESULT}`)) {
+      const path = result.dataset.jtChannel ?? kit.channelPath(result.querySelector('a[href]')?.getAttribute('href'));
+      if (path) resultChannels.add(path);
+    }
+    for (const shelf of document.querySelectorAll('ytd-search ytd-shelf-renderer')) {
+      // Decided once its videos are in.
+      if (!shelf.querySelector(VIDEO_LINK)) continue;
+      kit.setFlag(shelf, 'data-jt-extra-shelf', !isChannelLatest(shelf, resultChannels));
+    }
+    if (!settings.searchGrid) return;
     for (const more of document.querySelectorAll('ytd-search ytd-shelf-renderer ytd-vertical-list-renderer > #more:not([hidden])')) {
       if (more.dataset.jtExpanded) continue;
       more.dataset.jtExpanded = '1';
@@ -901,11 +1055,17 @@
   // (only YouTube is contacted). Results are saved for the tab, so going back
   // to a search doesn't load them again.
   const CHANNEL_CACHE_KEY = 'justtube:channel:';
-  // YouTube's newest search results show a channel as a yt-lockup-view-model,
-  // the same as a video but with a profile photo. Marked so layout.css can tell
-  // them apart.
+  // YouTube has several kinds of channel result (ytd-channel-renderer,
+  // yt-official-card-view-model, a yt-lockup-view-model with a profile photo)
+  // and adds new ones. Each result is marked data-jt-channel-result by what it
+  // shows (markChannelResults), which layout.css styles; lockups are also
+  // marked data-jt-channel-lockup for their own layout.
   const CHANNEL_LOCKUP = 'yt-lockup-view-model[data-jt-channel-lockup]';
-  const CHANNEL_RESULT = `:is(ytd-channel-renderer, yt-official-card-view-model, ${CHANNEL_LOCKUP})`;
+  const CHANNEL_RESULT = '[data-jt-channel-result]';
+  const SEARCH_ITEMS = 'ytd-search ytd-section-list-renderer > #contents > ytd-item-section-renderer > #contents';
+  const KNOWN_CHANNEL_RESULT = 'ytd-channel-renderer, yt-official-card-view-model';
+  const AVATAR = 'yt-avatar-shape, yt-decorated-avatar-view-model, .ytSpecAvatarShapeHost, #avatar, img[src*="yt3.ggpht.com"], img[src*="googleusercontent.com"]';
+  const VIDEO_LINK = 'a[href^="/watch"], a[href^="/shorts/"], a[href^="/playlist"]';
   const CHANNEL_TTL_MS = 30 * 60 * 1000;
   const channelInfo = new Map(); // path → Promise<info | null>
   const channelLoaded = new Map(); // path → info, once known
@@ -1118,10 +1278,29 @@
     }
   }
 
-  function markChannelLockups() {
-    for (const lockup of document.querySelectorAll('ytd-search ytd-item-section-renderer > #contents > yt-lockup-view-model')) {
-      const isChannel = !!lockup.querySelector(':scope > div > a.ytLockupViewModelContentImage :is(yt-decorated-avatar-view-model, yt-avatar-shape)');
-      if (isChannel !== lockup.hasAttribute('data-jt-channel-lockup')) lockup.toggleAttribute('data-jt-channel-lockup', isChannel);
+  /**
+   * A search result that is a channel: a known kind, or one whose first link
+   * goes to a channel, with a profile photo, and that isn't a group of videos
+   * (shelves like "Latest from …" also start with a channel link).
+   */
+  function isChannelResult(item) {
+    if (item.matches(KNOWN_CHANNEL_RESULT)) return true;
+    if (item.matches('ytd-video-renderer, ytd-playlist-renderer, ytd-shelf-renderer, ytd-reel-shelf-renderer, ytd-horizontal-card-list-renderer, grid-shelf-view-model')) return false;
+    const first = item.querySelector('a[href]');
+    if (!first || !kit.channelPath(first.getAttribute('href'))) return false;
+    if (!item.querySelector(AVATAR)) return false;
+    return item.querySelectorAll(VIDEO_LINK).length <= 1;
+  }
+
+  function markChannelResults() {
+    // The known kinds wherever YouTube puts them.
+    for (const card of document.querySelectorAll(`ytd-search :is(${KNOWN_CHANNEL_RESULT})`)) kit.setFlag(card, 'data-jt-channel-result', true);
+    for (const contents of document.querySelectorAll(SEARCH_ITEMS)) {
+      for (const item of contents.children) {
+        const isChannel = isChannelResult(item);
+        kit.setFlag(item, 'data-jt-channel-result', isChannel);
+        kit.setFlag(item, 'data-jt-channel-lockup', isChannel && item.matches('yt-lockup-view-model'));
+      }
     }
   }
 
@@ -1133,7 +1312,7 @@
     let videoSeen = false; // In this batch or before.
     let pastFirstBatch = false;
     let kept = false;
-    for (const contents of document.querySelectorAll('ytd-search ytd-section-list-renderer > #contents > ytd-item-section-renderer > #contents')) {
+    for (const contents of document.querySelectorAll(SEARCH_ITEMS)) {
       for (const item of contents.children) {
         if (!item.matches(CHANNEL_RESULT)) {
           if (item.matches('ytd-video-renderer, yt-lockup-view-model')) videoSeen = true;
@@ -1149,7 +1328,7 @@
 
   function syncChannelCards() {
     if (!settings.searchGrid || location.pathname !== '/results') return;
-    markChannelLockups();
+    markChannelResults();
     markExtraChannels();
     for (const card of document.querySelectorAll(`ytd-search ${CHANNEL_RESULT}:not([data-jt-channel-extra])`)) {
       const path = channelPathOf(card);

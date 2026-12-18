@@ -77,11 +77,11 @@
 
 /* ---------- Quiet sidebar ---------- */
 /* "Explore", "More from YouTube", "Report history" and the footer links.
-   Never the You section. */
+   enhance.js marks them by where they link (data-jt-guide-extra), so it
+   doesn't matter which section or fold YouTube puts them in. Never your
+   own links. */
 
-:root[data-jt="on"][data-jt-quiet-sidebar="on"] :where(ytd-guide-section-renderer:has(a[href="/gaming"], a[href^="/feed/storefront"], a[href^="/feed/trending"], a[href^="/feed/news_destination"], a[href^="/feed/explore"], a[href^="/podcasts"]):not(:has(a[href="/feed/history"], a[href="/feed/you"], a[href="/feed/playlists"]))):not(jt-w jt-w#jt-w.jt-w),
-:root[data-jt="on"][data-jt-quiet-sidebar="on"] :where(ytd-guide-section-renderer:has(a[href^="https://music.youtube.com"], a[href^="https://www.youtubekids.com"], a[href^="https://tv.youtube.com"], a[href="/premium"], a[href="/labs"]):not(:has(a[href="/feed/history"], a[href="/feed/you"], a[href="/feed/playlists"]))):not(jt-w jt-w#jt-w.jt-w),
-:root[data-jt="on"][data-jt-quiet-sidebar="on"] ytd-guide-entry-renderer:has(> a#endpoint[href="/reporthistory"]),
+:root[data-jt="on"][data-jt-quiet-sidebar="on"] ytd-guide-renderer [data-jt-guide-extra],
 :root[data-jt="on"][data-jt-quiet-sidebar="on"] :is(ytd-guide-renderer #footer):not(jt-w.jt-w) {
   display: none !important;
 }
@@ -122,6 +122,20 @@
   order: 2;
 }
 
+/* Newer sidebar: both are folding groups in the first section's list. */
+:root[data-jt="on"][data-jt-you="sidebar"] ytd-guide-section-renderer > #items:has(> [data-jt-you-group]) {
+  display: flex !important;
+  flex-direction: column;
+}
+
+:root[data-jt="on"][data-jt-you="sidebar"] ytd-guide-section-renderer > #items > [data-jt-you-group] {
+  order: 1;
+}
+
+:root[data-jt="on"][data-jt-you="sidebar"] ytd-guide-section-renderer > #items > [data-jt-channels-section] ~ :not([data-jt-you-group]) {
+  order: 2;
+}
+
 :root[data-jt="on"][data-jt-you="sidebar"][data-jt-signed-in] :is(ytd-guide-collapsible-section-entry-renderer:has(a[href="/feed/you"]) > #header-entry),
 :root[data-jt="on"][data-jt-you="sidebar"][data-jt-signed-in] ytd-guide-entry-renderer:has(> a#endpoint[href="/feed/you"]),
 :root[data-jt="on"][data-jt-you="sidebar"][data-jt-signed-in] ytd-mini-guide-entry-renderer:has(a[href="/feed/you"]):not(#jt-w) {
@@ -130,7 +144,8 @@
 
 /* Profile menu mode: signed in, the You section is hidden and enhance.js
    adds its links to the profile menu. Signed out: only the "You" link shows. */
-:root[data-jt="on"][data-jt-you="menu"][data-jt-signed-in] :where(ytd-guide-section-renderer:has(ytd-guide-collapsible-section-entry-renderer a[href="/feed/you"])):not(jt-w jt-w#jt-w.jt-w),
+:root[data-jt="on"][data-jt-you="menu"][data-jt-signed-in] :where(ytd-guide-section-renderer:has(ytd-guide-collapsible-section-entry-renderer a[href="/feed/you"]):not(:has(a[href="/"]))):not(jt-w jt-w#jt-w.jt-w),
+:root[data-jt="on"][data-jt-you="menu"][data-jt-signed-in] [data-jt-you-group]:not(jt-w jt-w#jt-w),
 :root[data-jt="on"][data-jt-you="menu"][data-jt-signed-in] ytd-guide-entry-renderer:has(> a#endpoint[href="/feed/you"]),
 :root[data-jt="on"][data-jt-you="menu"][data-jt-signed-in] ytd-mini-guide-entry-renderer:has(a[href="/feed/you"]):not(#jt-w) {
   display: none !important;
@@ -166,13 +181,13 @@
 /* Mixes are playlists YouTube makes, with IDs starting with "RD", shown with
    a stacked thumbnail. Single music videos also link to "list=RD…" (a radio
    that starts after the video), so the link alone isn't a Mix. A playlist
-   open on the watch page is left alone. With a Mixes topic filter picked on
-   Home, they show (mixes.js). */
+   open on the watch page and search results are left alone. With a Mixes
+   topic filter picked on Home, they show (mixes.js). */
 
 :root[data-jt="on"][data-jt-hide-mixes="on"]:not([data-jt-show-mixes]) ytd-rich-item-renderer:has(a[href*="list=RD"]):has(yt-collection-thumbnail-view-model):not(#jt-w),
-:root[data-jt="on"][data-jt-hide-mixes="on"]:not([data-jt-show-mixes]) ytd-radio-renderer:not(jt-w#jt-w.jt-w),
-:root[data-jt="on"][data-jt-hide-mixes="on"]:not([data-jt-show-mixes]) ytd-compact-radio-renderer:not(jt-w#jt-w.jt-w),
-:root[data-jt="on"][data-jt-hide-mixes="on"]:not([data-jt-show-mixes]) :where(yt-lockup-view-model:has(a[href*="list=RD"]):has(yt-collection-thumbnail-view-model):not(ytd-playlist-panel-renderer *)):not(jt-w jt-w#jt-w.jt-w) {
+:root[data-jt="on"][data-jt-hide-mixes="on"]:not([data-jt-show-mixes]) ytd-radio-renderer:not(ytd-search *):not(jt-w#jt-w.jt-w),
+:root[data-jt="on"][data-jt-hide-mixes="on"]:not([data-jt-show-mixes]) ytd-compact-radio-renderer:not(ytd-search *):not(jt-w#jt-w.jt-w),
+:root[data-jt="on"][data-jt-hide-mixes="on"]:not([data-jt-show-mixes]) :where(yt-lockup-view-model:has(a[href*="list=RD"]):has(yt-collection-thumbnail-view-model):not(ytd-playlist-panel-renderer *, ytd-search *)):not(jt-w jt-w#jt-w.jt-w) {
   display: none !important;
 }
 
@@ -328,12 +343,14 @@
 }
 
 /* ---------- Extra shelves in search ---------- */
-/* "Watch again", "People also search for" and channel posts. "Latest from
-   <channel>" stays. */
+/* "Previously watched", "From related searches", "People also search for",
+   channel posts… enhance.js marks every shelf but a searched channel's
+   latest videos (data-jt-extra-shelf). */
 
 :root[data-jt="on"][data-jt-hide-search-shelves="on"] ytd-search :where(ytd-shelf-renderer:has(:is(yt-horizontal-list-renderer, ytd-horizontal-list-renderer))):not(jt-w#jt-w#jt-w.jt-w.jt-w),
 :root[data-jt="on"][data-jt-hide-search-shelves="on"] ytd-search :where(ytd-shelf-renderer:has(:is(ytd-post-renderer, ytd-backstage-post-thread-renderer, ytd-backstage-post-renderer))):not(jt-w#jt-w#jt-w.jt-w.jt-w),
 :root[data-jt="on"][data-jt-hide-search-shelves="on"] ytd-search ytd-shelf-renderer:has(> #dismissible > .grid-subheader > #subtitle:not([is-empty])),
+:root[data-jt="on"][data-jt-hide-search-shelves="on"] ytd-search ytd-shelf-renderer[data-jt-extra-shelf]:not(#jt-w#jt-w.jt-w),
 :root[data-jt="on"][data-jt-hide-search-shelves="on"] ytd-search ytd-horizontal-card-list-renderer:not(#jt-w#jt-w.jt-w.jt-w) {
   display: none !important;
 }
@@ -448,4 +465,9 @@
 :root[data-jt="on"][data-jt-hide-home-shelves="on"] ytd-browse[page-subtype="home"] ytd-post-renderer:not(:has(ytd-feed-nudge-renderer, ytd-rich-shelf-renderer[is-shorts], ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2)),
 :root[data-jt="on"][data-jt-hide-home-shelves="on"] ytd-browse[page-subtype="home"] ytd-backstage-post-thread-renderer:not(:has(ytd-feed-nudge-renderer, ytd-rich-shelf-renderer[is-shorts], ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2)) {
   display: none !important;
+}
+
+/* ---------- A Short moving to the normal player (content.js) ---------- */
+:root[data-jt="on"][data-jt-shorts-leaving] ytd-shorts {
+  visibility: hidden !important;
 }

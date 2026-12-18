@@ -52,7 +52,7 @@ api.runtime.onInstalled.addListener(({ reason }) => {
   // Everything is new to a new install, so it skips the "New in this update"
   // list (same name as WHATS_NEW in shared/settings.js).
   if (reason === 'install') {
-    api.storage.local.set({ showIntro: true, showSettingsHint: true, sideView: false, whatsNewSeen: 'after-1.1.3' });
+    api.storage.local.set({ showIntro: true, showSettingsHint: true, sideView: false, whatsNewSeen: 'after-1.2.0' });
   }
 });
 

@@ -21,6 +21,9 @@
     channelVideos: { type: 'bool', default: true },
     // Home is only the logo and a search box.
     searchHome: { type: 'bool', default: false },
+    // What youtube.com and the YouTube logo open. The sidebar's Home still
+    // opens Home.
+    startPage: { type: 'enum', values: ['home', 'subscriptions'], default: 'home' },
     iconOnlyMiniGuide: { type: 'bool', default: true },
     // Videos per row on Home and Subscriptions ('auto' = YouTube decides).
     columns: { type: 'enum', values: ['auto', '3', '4', '5'], default: '4' },
@@ -29,8 +32,8 @@
     corners: { type: 'enum', values: ['square', 'small', 'medium', 'large'], default: 'medium' },
     // Size of video titles under thumbnails on Home, Subscriptions and search.
     titleSize: { type: 'enum', values: ['small', 'medium', 'large'], default: 'medium' },
-    // Inter (JustTube's) or YouTube's own fonts.
-    font: { type: 'enum', values: ['inter', 'youtube'], default: 'inter' },
+    // Inter (JustTube's), the device's own font, or YouTube's own fonts.
+    font: { type: 'enum', values: ['inter', 'system', 'youtube'], default: 'inter' },
     // All of YouTube's text, in percent.
     textSize: { type: 'enum', values: ['90', '100', '110', '120'], default: '100' },
     // Player
@@ -39,6 +42,8 @@
     quality: { type: 'enum', values: ['auto', 'best', '2160', '1440', '1080', '720', '480', '360'], default: 'auto' },
     // Playback speed each video starts at; 'auto' leaves it to YouTube.
     speed: { type: 'enum', values: ['auto', '0.5', '0.75', '1', '1.25', '1.5', '1.75', '2'], default: 'auto' },
+    // Off, each video opens paused and waits for you to press play.
+    autoplay: { type: 'bool', default: true },
     flatPlayer: { type: 'bool', default: true },
     // YouTube's preview when you point at a video.
     hoverPreview: { type: 'bool', default: true },
@@ -58,7 +63,7 @@
     // rail or More videos. Off, they open only with ☰ or the More videos tab.
     hoverSidebars: { type: 'bool', default: true },
     // Minimal Video Player: thumbnail and title size in the More videos panel.
-    panelSize: { type: 'enum', values: ['small', 'medium', 'large'], default: 'medium' },
+    panelSize: { type: 'enum', values: ['small', 'medium', 'large'], default: 'large' },
     // The video plays in a small player in the corner while scrolled off screen.
     floatPlayer: { type: 'bool', default: true },
     // Live chat opens with a stream. Off, it starts closed.
@@ -78,6 +83,7 @@
     // as they are ('youtube').
     shorts: { type: 'enum', values: ['player', 'hide', 'youtube'], default: 'player' },
     quietSidebar: { type: 'bool', default: true },
+    // Topic chips on Home and above Up next.
     hideFeedChips: { type: 'bool', default: true },
     hideVoiceSearch: { type: 'bool', default: true },
     hideKeyHints: { type: 'bool', default: false }, // The "/" key in the search box.
@@ -85,12 +91,14 @@
     // in the profile menu, or where YouTube puts them.
     youLinks: { type: 'enum', values: ['sidebar', 'menu', 'youtube'], default: 'sidebar' },
     hidePlayables: { type: 'bool', default: true },
+    // Mixes on Home and beside videos. Search results keep them.
     hideMixes: { type: 'bool', default: true },
     hideAi: { type: 'bool', default: true },
     hideAds: { type: 'bool', default: true },
     hideMemberships: { type: 'bool', default: true },
     hideChannelCard: { type: 'bool', default: true },
-    // Search: "Watch again", "People also search for" and posts shelves.
+    // Search: "Watch again", "People also search for" and posts shelves, with
+    // the videos in them.
     hideSearchShelves: { type: 'bool', default: true },
     // Home: news, trending, posts and other topic shelves.
     hideHomeShelves: { type: 'bool', default: true },
@@ -134,8 +142,8 @@
     'fadeIn', 'iconOnlyMiniGuide', 'flatPlayer', 'quietPlayer',
     'subscriptionsButton', 'subsLatestOnly', 'youLinks', 'moveCreate', 'groupMenu',
     'menuSubscribe', 'headerButton',
-    'hideAds', 'hideChannelCard', 'hideSearchShelves', 'hideHomeShelves', 'sponsorTag',
-    'hideMixes', 'hidePlayables', 'hideVoiceSearch',
+    'hideAds', 'hideChannelCard', 'hideHomeShelves', 'sponsorTag',
+    'hidePlayables', 'hideVoiceSearch',
     'hideSurveys',
   ]);
 
@@ -207,7 +215,7 @@
   // Names the "New in this update" list on the settings page. Change it (and
   // the list in options.js) for the next update's list; background.js marks
   // it seen on a new install.
-  const WHATS_NEW = 'after-1.1.3';
+  const WHATS_NEW = 'after-1.2.0';
 
   globalThis.JustTube = Object.freeze({
     api,

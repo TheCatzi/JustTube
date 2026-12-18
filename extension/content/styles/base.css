@@ -26,6 +26,16 @@
 
 :root[data-jt="on"]:not([data-jt-font="youtube"]) *:not(.ytp-caption-segment) {
   font-family: var(--jt-font) !important;
+  /* YouTube narrows its headline font ("wdth" 25); fonts with a width axis,
+     like San Francisco, would be squeezed too. */
+  font-variation-settings: normal !important;
+  font-stretch: normal !important;
+}
+
+/* Font setting on the device's font: San Francisco on Apple devices, Segoe UI
+   on Windows. */
+:root[data-jt="on"][data-jt-font="system"] {
+  --jt-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 /* Font setting on YouTube's own fonts: they're left as they are, and
@@ -107,6 +117,20 @@
   /* Pill shaped, like YouTube's and the settings page's. */
   border-radius: var(--jt-r-pill) 0 0 var(--jt-r-pill) !important;
   box-shadow: none !important;
+}
+
+/* YouTube's newer search box has its search button inside the box (an
+   icon-only button-view-model): then the box is a whole pill and the / hint
+   sits before the button. */
+:root[data-jt="on"] yt-searchbox .ytSearchboxComponentInputBox:has(> button-view-model),
+:root[data-jt="on"] yt-searchbox .ytSearchboxComponentInputBox.ytSearchboxComponentInputBoxUnified {
+  border-right: var(--jt-line) solid var(--jt-hairline-strong) !important;
+  border-radius: var(--jt-r-pill) !important;
+}
+
+:root[data-jt="on"] yt-searchbox .ytSearchboxComponentInputBox > button-view-model {
+  order: 1;
+  margin-left: 8px;
 }
 
 /* Hover: the outline gets a bit brighter (the same when focused). */
@@ -283,6 +307,37 @@
 :root[data-jt="on"] :is(ytd-subscribe-button-renderer, yt-subscribe-button-view-model, .ytSubscribeButtonViewModelHost, #subscribe-button) .ytSpecButtonShapeNextTonal:hover,
 :root[data-jt="on"] :is(ytd-subscribe-button-renderer, yt-subscribe-button-view-model, .ytSubscribeButtonViewModelHost, #subscribe-button) .yt-spec-button-shape-next--tonal:hover {
   background: var(--jt-subscribed-hover) !important;
+}
+
+/* In a channel's header, which can have a coloured glow behind it, the grey
+   is see-through. */
+:root[data-jt="on"] yt-page-header-view-model :is(yt-subscribe-button-view-model, .ytSubscribeButtonViewModelHost, ytd-subscribe-button-renderer) .ytSpecButtonShapeNextTonal:not(#jt-w),
+:root[data-jt="on"] yt-page-header-view-model :is(yt-subscribe-button-view-model, .ytSubscribeButtonViewModelHost, ytd-subscribe-button-renderer) .yt-spec-button-shape-next--tonal:not(#jt-w) {
+  background: var(--jt-subscribed-glass) !important;
+  color: var(--jt-subscribed-glass-text) !important;
+}
+
+:root[data-jt="on"] yt-page-header-view-model :is(yt-subscribe-button-view-model, .ytSubscribeButtonViewModelHost, ytd-subscribe-button-renderer) .ytSpecButtonShapeNextTonal:hover:not(#jt-w),
+:root[data-jt="on"] yt-page-header-view-model :is(yt-subscribe-button-view-model, .ytSubscribeButtonViewModelHost, ytd-subscribe-button-renderer) .yt-spec-button-shape-next--tonal:hover:not(#jt-w) {
+  background: var(--jt-subscribed-glass-hover) !important;
+}
+
+/* Channel header counts in words (channel-page.js): YouTube's "23 ▷ 5" is
+   hidden and "23 subscribers • 5 videos" shows after YouTube's gap. */
+:root[data-jt="on"] yt-page-header-view-model [data-jt-counts-source] {
+  display: none !important;
+}
+
+:root:not([data-jt="on"]) .jt-channel-counts {
+  display: none;
+}
+
+:root[data-jt="on"] .jt-channel-counts {
+  color: var(--yt-spec-text-secondary);
+  font-size: 1.4rem;
+  font-weight: 400;
+  line-height: 2rem;
+  white-space: nowrap;
 }
 
 :root[data-jt="on"] :is(ytd-subscribe-button-renderer, yt-subscribe-button-view-model, .ytSubscribeButtonViewModelHost, #subscribe-button) .ytSpecButtonShapeNextHost,
@@ -531,7 +586,8 @@
 }
 
 /* Playlist panel on the watch page. */
-:root[data-jt="on"] ytd-playlist-panel-renderer #container {
+:root[data-jt="on"] ytd-playlist-panel-renderer > #container {
+  box-sizing: border-box !important;
   border: var(--jt-line) solid var(--jt-hairline) !important;
   border-radius: var(--jt-r-lg) !important;
 }
